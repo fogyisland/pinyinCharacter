@@ -85,7 +85,7 @@ export function QuestSealStamp({
     <span
       data-seal=""
       aria-hidden="true"
-      className={`pointer-events-none absolute flex transition-all duration-300 ease-out ${PLACEMENT_CLASS[placement]} ${
+      className={`pointer-events-none absolute flex transition-[transform,opacity] duration-300 ease-out ${PLACEMENT_CLASS[placement]} ${
         entered ? 'scale-100 opacity-100' : 'scale-150 opacity-0'
       }`}
     >

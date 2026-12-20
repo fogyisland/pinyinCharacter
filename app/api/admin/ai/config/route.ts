@@ -30,7 +30,8 @@ export async function PUT(req: NextRequest) {
     try {
       await setConfigBatch(updates, auth.user.id);
     } catch (err) {
-      return badRequest('validation', (err as Error).message);
+      console.error('[admin ai config] validation failed:', err);
+      return badRequest('validation', '配置不合法，请检查后重试');
     }
     await writeAudit({
       userId: auth.user.id,

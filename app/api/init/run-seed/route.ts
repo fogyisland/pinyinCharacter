@@ -8,10 +8,10 @@ import {
 
 /**
  * Step 3 of /init wizard. Runs three phases in order:
- *   1. initDb() — creates the 15 tables (idempotent CREATE IF NOT EXISTS),
- *      seeds app_config defaults, auto-populates poems/sutras/chars from JSON.
- *   2. runMigrations() — applies all SQL in scripts/migrations/ (idempotent).
- *      Brings older DBs up to the current schema.
+ *   1. initDb() — creates the base tables, applies migrations, then seeds
+ *      app_config defaults and auto-populates poems/sutras/chars from JSON.
+ *   2. runMigrations() — a deliberate idempotent re-run. Kept for operators
+ *      upgrading an older DB; on a fresh DB step 1 already applied them.
  *   3. markSetupComplete() — flips setup.completed=true and locks /init.
  *
  * ## Why the tables are built BEFORE the migrations

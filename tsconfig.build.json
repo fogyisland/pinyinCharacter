@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "plugins": [{ "name": "next" }]
+  },
+  "files": ["scripts/fontkit.d.ts"],
+  "exclude": [
+    "node_modules",
+    "Up",
+    "tests",
+    "scripts",
+    ".worktrees",
+    ".tmp",
+    "backups"
+  ]
+}

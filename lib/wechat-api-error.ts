@@ -1,11 +1,5 @@
 import type { ErrorTranslation } from '@/lib/api-handler';
-import {
-  WechatApiError,
-  WechatTokenError,
-  WechatParamError,
-  WechatRecipientError,
-  WechatQuotaError,
-} from '@/lib/wechat-types';
+import { WechatApiError } from '@/lib/wechat-types';
 
 /**
  * The API's answer when a WeChat call fails.

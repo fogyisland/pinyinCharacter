@@ -5,20 +5,18 @@ import { markSetupCompletedCookie } from './actions';
 
 /**
  * Invisible client component that fires the markSetupCompletedCookie
- * Server Action on mount. Mounted by the /init RSC orchestrator next to
- * AlreadyDoneCard so a fresh browser that lands on /init after setup is
- * complete picks up the `setup_completed=1` cookie without bouncing
- * through the wizard.
+ * Server Action on mount. The cookie is compatibility-only; the authoritative
+ * setup check lives in SetupGuard and never depends on it.
  *
  * Next.js 15.5 forbids `cookies().set()` from server components — the
  * Server Action path is the legitimate workaround.
  */
 export function EnsureSetupCompletedCookie() {
   useEffect(() => {
-    markSetupCompletedCookie().catch(() => {
-      // Non-fatal: the locked card still renders, but the cookie may
-      // not be set on this visit. The next navigation (e.g. clicking
-      // "前往登录") will re-hit /init and retry.
+    markSetupCompletedCookie().catch((error: unknown) => {
+      // Non-fatal — the locked card still renders and SetupGuard does not
+      // depend on the cookie. Log it so a broken cookie write is visible.
+      console.debug('[init] could not set the compatibility setup cookie', error);
     });
   }, []);
   return null;

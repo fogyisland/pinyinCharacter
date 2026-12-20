@@ -20,7 +20,7 @@ function loadBmpChars(): string[] {
 
 export async function GET() {
   const chars = loadBmpChars();
-  const base = await getRuntimeSiteUrl();
+  const base = await getRuntimeSiteUrl(process.env, { requireConfigured: true });
   // Use content-manifest.generatedAt as the lastmod for every char URL —
   // the chars table + content JSONs are updated together by the bulk-gen
   // pipeline, so all chars share the same effective mtime. Avoids emitting

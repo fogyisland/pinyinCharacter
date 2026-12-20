@@ -5,9 +5,10 @@
  * ALTER TABLE with conditional checks), so re-running is safe — every
  * statement is a no-op once the schema is current.
  *
- * Called by /api/init/run-seed before initDb() so /init step 3 leaves the
- * schema in sync with the code, regardless of when the DB was first created.
- * Also runnable directly via `npx tsx scripts/migrate.ts` for operator use.
+ * Called from initDb() right after the base tables are created and before
+ * seeding, so fresh installs and the /init wizard both end up with a current
+ * schema. Also runnable via `npm run db:migrate` after copying a new Up/
+ * bundle; re-running is always safe because every file is idempotent.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

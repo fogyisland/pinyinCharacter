@@ -1,7 +1,41 @@
 import type { NextConfig } from 'next';
 
+/**
+ * `npm run build:lowmem` sets this flag. It turns Next's parallel build
+ * workers off so the whole build runs linearly in one process — slower, but
+ * with a much lower memory peak on small hosts.
+ */
+const LOW_MEMORY_BUILD = process.env.LOW_MEMORY_BUILD === '1';
+if (LOW_MEMORY_BUILD) console.info('[next.config] low-memory build mode enabled');
+
 const config: NextConfig = {
   reactStrictMode: true,
+  // Type-check only the shipped app. The root tsconfig intentionally covers
+  // tests and data-build scripts for editors and ESLint, but making `next
+  // build` walk hundreds of test files and 78 scripts adds minutes to every
+  // build without checking a single line that ships to the browser.
+  typescript: {
+    tsconfigPath: './tsconfig.build.json',
+  },
+  // ESLint is a separate CI step (`npm run lint`). Running it again inside
+  // the build spends CPU and memory on ~1000 source files (typescript-eslint
+  // type-aware rules were observed dominating the build's CPU peak), so the
+  // production build never lints — in low-memory mode or not.
+  eslint: { ignoreDuringBuilds: true },
+  ...(LOW_MEMORY_BUILD
+    ? {
+        experimental: {
+          // Compile Webpack on the main thread instead of a worker thread.
+          webpackBuildWorker: false,
+          // Static generation uses one CPU instead of one worker per core.
+          cpus: 1,
+          // Do not fork for server compilation or build-trace collection.
+          parallelServerCompiles: false,
+          parallelServerBuildTraces: false,
+
+        },
+      }
+    : {}),
   // Keep `ws` (and its native `bufferutil` binding) out of the bundler —
   // webpack otherwise stubs `bufferutil.mask` and tts-edge's ws.send() throws
   // "bufferUtil.mask is not a function" on first frame.
@@ -106,20 +140,30 @@ const config: NextConfig = {
           // password-reset link that carries a token.
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // The browser features the site does not use are switched off
-          // for the whole origin.
+          // for the whole origin. `microphone=(self)` stays allowed for
+          // pronunciation practice (SpeechRecognition and Azure assessment
+          // recording via `getUserMedia`).
+          //
+          // `interest-cohort` (FLoC) was removed from Chrome's recognized
+          // feature list when the Privacy Sandbox replaced it; keeping it
+          // makes every page log "Unrecognized feature: 'interest-cohort'"
+          // in the console while protecting nothing. Dropped for that
+          // reason — the remaining features are live.
           {
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+            value: 'camera=(), microphone=(self), geolocation=()',
           },
         ],
       },
     ];
   },
-  // Dev-only: keep webpack's file watcher out of the large data directories.
-  // The app reads data/ at runtime through the filesystem and public/strokes/
-  // is served statically, so neither belongs in the module graph — but the
-  // default watcher crawls all 20 000+ of them on every rebuild. With these
-  // exclusions the webpack dev server is ready in 7 s instead of 14 s.
+  // Dev-only, webpack path (`npm run dev:webpack`) only: keep webpack's file
+  // watcher out of the large data directories. The app reads data/ at runtime
+  // through the filesystem and public/strokes/ is served statically, so
+  // neither belongs in the module graph — but webpack's watcher crawls all
+  // 20 000+ files on every rebuild. Turbopack (the default `npm run dev`)
+  // watches the module graph rather than these directories, so it does not
+  // go through this hook.
   webpack: (config, { dev }) => {
     if (!dev) return config;
     const ignored = [

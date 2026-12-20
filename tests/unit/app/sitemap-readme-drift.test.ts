@@ -34,18 +34,23 @@ const ROBOTS = 'app/robots.ts';
 
 describe('the sitemap index', () => {
   it('links every sitemap the site serves', () => {
-    const source = readSource(SITEMAP);
-    // Each of these is a route under app/sitemap/. If one is missing from
-    // the index, a crawler never learns those URLs exist.
+    // Child sitemaps are declared as peer `sitemap:` directives in robots.txt.
+    // The core sitemap.ts intentionally lists only canonical pages: putting
+    // both the child file URL and its detail pages in one urlset double-
+    // submitted thousands of URLs and made crawlers treat the XML as content.
+    const source = readSource(ROBOTS);
     for (const sitemap of [
       'poetry.xml',
       'ancient.xml',
       'chars.xml',
       'etymology.xml',
+      'sutras.xml',
+      'stories.xml',
+      'rare-chars.xml',
     ]) {
       expect(
         source,
-        `the sitemap index must link ${sitemap} — it is a route that is otherwise orphaned`,
+        `robots.txt must link ${sitemap} — it is a route that is otherwise orphaned`,
       ).toContain(sitemap);
     }
   });

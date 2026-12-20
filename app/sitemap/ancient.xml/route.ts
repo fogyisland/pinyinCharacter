@@ -8,7 +8,7 @@ export const revalidate = 3600;
 export async function GET() {
   const raw = readFileSync(join(process.cwd(), 'data', 'classics-manifest.json'), 'utf8');
   const manifest = JSON.parse(raw) as { updatedAt: string; books: { slug: string }[] };
-  const base = await getRuntimeSiteUrl();
+  const base = await getRuntimeSiteUrl(process.env, { requireConfigured: true });
   const lastmod = new Date(manifest.updatedAt).toISOString();
   const urls = manifest.books
     .map(

@@ -107,30 +107,51 @@ describe('middleware: passes the requested path down to the app', () => {
   });
 });
 
-describe('middleware: cookie gate', () => {
-  it('redirects /login to /init when cookie missing', async () => {
+describe('middleware: no cookie gate (crawler visibility)', () => {
+  // The old gate redirected every cookieless request — including crawlers —
+  // to /init, which robots.txt disallows. SetupGuard now performs the
+  // authoritative server-side check, so middleware must never redirect.
+  it('serves /login to a cookieless request', async () => {
     const res = callMiddleware('/login');
-    expect(await status(res)).toBe(307); // NextResponse.redirect default
-    expect(await redirectedTo(res)).toBe('http://localhost/init');
+    expect(await status(res)).toBe(200);
+    expect(await redirectedTo(res)).toBeNull();
   });
 
-  it('redirects / to /init when cookie missing', async () => {
+  it('serves / to a cookieless request', async () => {
     const res = callMiddleware('/');
-    expect(await redirectedTo(res)).toBe('http://localhost/init');
-  });
-
-  it('allows /login when setup_completed=1 cookie is set', async () => {
-    const res = callMiddleware('/login', { cookie: '1' });
     expect(await status(res)).toBe(200);
+    expect(await redirectedTo(res)).toBeNull();
   });
 
-  it('allows / when cookie set', async () => {
-    const res = callMiddleware('/', { cookie: '1' });
-    expect(await status(res)).toBe(200);
-  });
-
-  it('cookie value other than "1" still redirects', async () => {
+  it('does not care about the value of the compatibility cookie', async () => {
     const res = callMiddleware('/login', { cookie: '0' });
-    expect(await redirectedTo(res)).toBe('http://localhost/init');
+    expect(await status(res)).toBe(200);
+    expect(await redirectedTo(res)).toBeNull();
+  });
+});
+
+describe('middleware: trusted client IP', () => {
+  it('replaces a forged x-forwarded-for with the proxy-appended peer', async () => {
+    const req = new NextRequest('http://localhost/api/auth/login', {
+      headers: { 'x-forwarded-for': '1.2.3.4, 203.0.113.9' },
+    });
+    const res = middleware(req);
+    expect(res.headers.get('x-middleware-request-x-forwarded-for')).toBe('203.0.113.9');
+  });
+
+  it('prefers x-real-ip over client-supplied forwarding headers', async () => {
+    const req = new NextRequest('http://localhost/api/auth/login', {
+      headers: { 'x-forwarded-for': '1.2.3.4', 'x-real-ip': '198.51.100.7' },
+    });
+    const res = middleware(req);
+    expect(res.headers.get('x-middleware-request-x-forwarded-for')).toBe('198.51.100.7');
+  });
+
+  it('drops x-forwarded-for when there is no trusted source', async () => {
+    const req = new NextRequest('http://localhost/api/auth/login', {
+      headers: { 'x-forwarded-for': 'not an ip' },
+    });
+    const res = middleware(req);
+    expect(res.headers.get('x-middleware-request-x-forwarded-for')).toBeNull();
   });
 });

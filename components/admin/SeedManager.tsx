@@ -47,7 +47,7 @@ export function SeedManager({ datasets }: { datasets: SeedDatasetRow[] }) {
   const missing = datasets.filter((d) => !d.complete);
   const complete = datasets.length - missing.length;
 
-  async function runSeed(only: string[], label: string) {
+  async function runSeed(only: string[], _label: string) {
     setBusyId(only.length === 1 ? only[0] : '*');
     setError(null);
     setResult(null);

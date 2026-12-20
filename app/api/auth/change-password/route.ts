@@ -9,6 +9,7 @@ import {
   clearSessionCookie,
 } from '@/lib/auth';
 import { writeAudit } from '@/lib/audit';
+import { checkAttemptLimit, resetAttemptLimit } from '@/lib/ratelimit';
 
 /**
  * Change the signed-in user's own password.
@@ -48,6 +49,12 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return errorResponse(401, 'unauthorized', '请先登录');
   }
+  // The current password is checked here, so this endpoint is a password
+  // oracle for anyone holding a session on a shared machine.
+  const limit = checkAttemptLimit(`change-password:user:${user.id}`, 5, 15 * 60 * 1000);
+  if (!limit.allowed) {
+    return errorResponse(429, 'rate_limited', '尝试次数过多，请稍后再试');
+  }
 
   let body: Body;
   try {
@@ -86,6 +93,7 @@ export async function POST(req: NextRequest) {
 
   const newHash = await hashPassword(newPassword);
   await pool.query(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, user.id]);
+  resetAttemptLimit(`change-password:user:${user.id}`);
 
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
   const userAgent = req.headers.get('user-agent') ?? null;

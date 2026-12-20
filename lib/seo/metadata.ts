@@ -9,6 +9,9 @@ export interface BuildMetadataArgs {
   image?: string;
 }
 
+/** 1200x630 social-card image generated from the brand mark. */
+export const DEFAULT_OG_IMAGE = '/og-default.png';
+
 export async function buildMetadata(args: BuildMetadataArgs): Promise<Metadata> {
   // Honor the admin-configured site URL override so canonical + og:url use
   // the real production domain instead of localhost.
@@ -17,8 +20,11 @@ export async function buildMetadata(args: BuildMetadataArgs): Promise<Metadata> 
     ? args.path
     : `${base}${args.path.startsWith('/') ? args.path : `/${args.path}`}`;
   const ogType = args.ogType ?? 'website';
+  const image = args.image ?? DEFAULT_OG_IMAGE;
   return {
-    title: args.title,
+    // The root layout defines a title template; pages use `absolute` so a
+    // title that already includes the brand is not suffixed a second time.
+    title: { absolute: args.title },
     description: args.description,
     alternates: { canonical },
     openGraph: {
@@ -26,13 +32,15 @@ export async function buildMetadata(args: BuildMetadataArgs): Promise<Metadata> 
       description: args.description,
       url: canonical,
       type: ogType,
-      ...(args.image ? { images: [{ url: args.image }] } : {}),
+      siteName: '字·韵',
+      locale: 'zh_CN',
+      images: [{ url: image, width: 1200, height: 630, alt: '字·韵 — 汉字与拼音互转' }],
     },
     twitter: {
       card: 'summary_large_image',
       title: args.title,
       description: args.description,
-      ...(args.image ? { images: [args.image] } : {}),
+      images: [image],
     },
   };
 }

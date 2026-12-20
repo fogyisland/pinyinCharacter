@@ -6,14 +6,9 @@ import { getRuntimeSiteUrl } from '@/lib/seo/config';
 
 interface ClassicsManifest {
   updatedAt: string;
-  books: Array<{ slug: string }>;
 }
 interface ContentManifest {
   generatedAt: string;
-}
-interface SutrasManifest {
-  generatedAt: string;
-  items: Array<{ id: number; slug: string }>;
 }
 
 function loadJsonSync<T>(p: string): T | null {
@@ -26,162 +21,63 @@ function loadJsonSync<T>(p: string): T | null {
 
 export const revalidate = 3600;
 
+/**
+ * Canonical/static pages only.
+ *
+ * Large collections live in dedicated child sitemaps (see app/sitemap/*), all
+ * of which are declared in robots.txt. Listing both the child sitemap URLs
+ * AND the same detail pages here used to double-submit thousands of URLs and
+ * made crawlers treat sitemap files as thin content pages.
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = await getRuntimeSiteUrl();
-  // Read all data from JSON manifests so the build can prerender without DB.
-  // Sutras previously read from MySQL — now read data/sutras/manifest.json.
-  const [manifest, classics, content, sutrasManifest] = await Promise.all([
+  const base = await getRuntimeSiteUrl(process.env, { requireConfigured: true });
+  const [manifest, classics, content] = await Promise.all([
     loadManifest(),
     Promise.resolve(loadJsonSync<ClassicsManifest>('data/classics-manifest.json')),
     Promise.resolve(loadJsonSync<ContentManifest>('data/content-manifest.json')),
-    Promise.resolve(loadJsonSync<SutrasManifest>('data/sutras/manifest.json')),
   ]);
 
-  const poems = manifest.items.map((i) => ({
-    url: `${base}/poetry/${i.id}`,
-    lastModified: manifest.updatedAt,
-  }));
-
-  const classicsEntries = (classics?.books ?? []).map((b) => ({
-    url: `${base}/ancient/${b.slug}`,
-    lastModified: classics!.updatedAt,
-  }));
-
-  const sutraMtime = sutrasManifest?.generatedAt ?? manifest.updatedAt;
-  const sutraEntries = (sutrasManifest?.items ?? []).map((s) => ({
-    // The detail route is /sutra/[id] and does Number(idStr) — a slug here
-    // produces a 404 for every sutra URL in the sitemap.
-    url: `${base}/sutra/${s.id}`,
-    lastModified: sutraMtime,
-  }));
-
-  // Static routes: use content-manifest.generatedAt as the "site content was
-  // last touched" timestamp. Avoids emitting `new Date()` (which lies about
-  // the content mtime and would re-trigger crawls on every request).
   const contentMtime = content?.generatedAt ?? manifest.updatedAt;
   const staticDate = new Date(contentMtime);
+  const page = (
+    url: string,
+    lastModified: string | Date,
+    priority: number,
+    changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'],
+  ) => ({
+    url: `${base}${url}`,
+    lastModified: new Date(lastModified),
+    priority,
+    changeFrequency,
+  });
 
   return [
-    { url: `${base}/`, lastModified: staticDate, priority: 1.0, changeFrequency: 'daily' },
-    {
-      url: `${base}/poetry`,
-      lastModified: manifest.updatedAt,
-      priority: 0.9,
-      changeFrequency: 'daily',
-    },
-    {
-      url: `${base}/ancient`,
-      lastModified: classics?.updatedAt ?? staticDate,
-      priority: 0.9,
-      changeFrequency: 'weekly',
-    },
-    {
-      url: `${base}/dictionary`,
-      lastModified: contentMtime,
-      priority: 0.9,
-      changeFrequency: 'weekly',
-    },
-    {
-      url: `${base}/pinyin`,
-      lastModified: contentMtime,
-      priority: 0.9,
-      changeFrequency: 'weekly',
-    },
-    {
-      url: `${base}/worksheet`,
-      lastModified: staticDate,
-      priority: 0.8,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/worksheet/practice`,
-      lastModified: staticDate,
-      priority: 0.7,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/dictation`,
-      lastModified: staticDate,
-      priority: 0.8,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/game`,
-      lastModified: staticDate,
-      priority: 0.7,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/guide`,
-      lastModified: staticDate,
-      priority: 0.6,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/about`,
-      lastModified: staticDate,
-      priority: 0.5,
-      changeFrequency: 'yearly',
-    },
-    {
-      url: `${base}/notes`,
-      lastModified: staticDate,
-      priority: 0.5,
-      changeFrequency: 'weekly',
-    },
-    {
-      url: `${base}/membership`,
-      lastModified: staticDate,
-      priority: 0.5,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/rare-chars`,
-      lastModified: contentMtime,
-      priority: 0.8,
-      changeFrequency: 'weekly',
-    },
-    {
-      url: `${base}/stories`,
-      lastModified: contentMtime,
-      priority: 0.7,
-      changeFrequency: 'weekly',
-    },
-    {
-      url: `${base}/prosody`,
-      lastModified: staticDate,
-      priority: 0.8,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/culture`,
-      lastModified: staticDate,
-      priority: 0.8,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/idioms`,
-      lastModified: staticDate,
-      priority: 0.7,
-      changeFrequency: 'monthly',
-    },
-    {
-      url: `${base}/calligraphy`,
-      lastModified: staticDate,
-      priority: 0.7,
-      changeFrequency: 'monthly',
-    },
-    { url: `${base}/sitemap/poetry.xml`, lastModified: manifest.updatedAt },
-    { url: `${base}/sitemap/ancient.xml`, lastModified: classics?.updatedAt ?? staticDate },
-    { url: `${base}/sitemap/chars.xml`, lastModified: contentMtime },
-    // ⚠️ The etymology sitemap is a ROUTE (app/sitemap/etymology.xml),
-    // but nothing pointed at it — it was an orphan until now. A crawler
-    // that only reads the sitemap index never learned those ~8000 URLs
-    // existed. Keep every sitemap route listed here: a sitemap that is
-    // not linked from the index is invisible.
-    { url: `${base}/sitemap/etymology.xml`, lastModified: contentMtime },
-    ...poems,
-    ...classicsEntries,
-    ...sutraEntries,
+    page('/', staticDate, 1.0, 'daily'),
+    page('/poetry', manifest.updatedAt, 0.9, 'daily'),
+    page('/ancient', classics?.updatedAt ?? staticDate, 0.9, 'weekly'),
+    page('/dictionary', contentMtime, 0.9, 'weekly'),
+    page('/pinyin', contentMtime, 0.9, 'weekly'),
+    page('/prosody', staticDate, 0.8, 'monthly'),
+    page('/culture', staticDate, 0.8, 'monthly'),
+    page('/regional-arts', staticDate, 0.8, 'monthly'),
+    page('/heritage', staticDate, 0.8, 'monthly'),
+    page('/festivals', staticDate, 0.8, 'monthly'),
+    page('/guochao', staticDate, 0.8, 'monthly'),
+    page('/guohua', staticDate, 0.8, 'monthly'),
+    page('/dynasties', staticDate, 0.8, 'monthly'),
+    page('/calligraphy', staticDate, 0.8, 'monthly'),
+    page('/idioms', staticDate, 0.7, 'monthly'),
+    page('/sutra', staticDate, 0.9, 'weekly'),
+    page('/classes', staticDate, 0.6, 'monthly'),
+    page('/game', staticDate, 0.7, 'monthly'),
+    page('/worksheet', staticDate, 0.8, 'monthly'),
+    page('/worksheet/practice', staticDate, 0.7, 'monthly'),
+    page('/dictation', staticDate, 0.8, 'monthly'),
+    page('/rare-chars', staticDate, 0.8, 'weekly'),
+    page('/stories', staticDate, 0.8, 'weekly'),
+    page('/notes', staticDate, 0.5, 'monthly'),
+    page('/membership', staticDate, 0.5, 'monthly'),
+    page('/guide', staticDate, 0.7, 'monthly'),
+    page('/about', staticDate, 0.5, 'yearly'),
   ];
 }

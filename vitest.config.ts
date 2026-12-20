@@ -25,6 +25,28 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // A few whole-tree scans (client/server boundary, doc-drift audit,
+    // look-alike corpus) need more than Vitest's 5s default when the full
+    // suite saturates all workers. They all finish in well under a second in
+    // isolation; the extra headroom only affects failing tests.
+    testTimeout: 30_000,
+    // 27 test files imported this individually. Loading it once here keeps
+    // new tests from having to remember the import.
+    setupFiles: ['@testing-library/jest-dom/vitest'],
+    coverage: {
+      provider: 'v8',
+      exclude: [
+        'node_modules/**',
+        'scripts/**',
+        'data/**',
+        'tests/**',
+        'Up/**',
+        '.tmp/**',
+        '.worktrees/**',
+        'backups/**',
+        'deploy/**',
+      ],
+    },
     // happy-dom 15 (the version this project ran on until the security
     // upgrade) loaded external stylesheets by default. happy-dom 21 turned
     // that OFF: `enableCSSFileLoading` now has to be opted into explicitly

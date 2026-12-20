@@ -7,7 +7,7 @@
  *   2. User enters admin username/password → server creates the first
  *      admin user with bcrypt hash.
  *   3. User clicks "开始初始化" → server runs initDb() which builds the
- *      15 tables, seeds app_config defaults, and auto-populates
+ *      the base tables, applies migrations, seeds app_config defaults, and auto-populates
  *      poems/sutras/chars from JSON sources.
  *
  * After step 3, the wizard sets `setup.completed = "true"` in app_config
@@ -19,12 +19,13 @@
  *   - Pure helpers (env var parsing, connection probe) are easy to unit test
  *   - Both /init UI and /api/init routes need the same primitives
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import mysql from 'mysql2/promise';
 import type { RowDataPacket } from 'mysql2';
 import { isMissingTableError } from './db-error';
+import { clearConfigCache } from './config';
 
 /** One `app_config` row: the stored setup-flag value. */
 interface SetupFlagRow extends RowDataPacket {
@@ -73,6 +74,17 @@ export async function testDbConnection(cfg: DbConnectionConfig): Promise<DbConne
     await conn.query(
       `CREATE DATABASE IF NOT EXISTS \`${cfg.database.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
     );
+    // Write-permission probe. "Can connect + can CREATE DATABASE" does not
+    // imply "can INSERT/CREATE TABLE in that schema" — managed hosts
+    // routinely grant CREATE on the server but not full DML on the new
+    // schema, and that failure used to surface only in step 3's
+    // init-tables, after the operator had already celebrated step 1's
+    // green light. A throwaway table in the target schema proves the
+    // account can actually write there.
+    await conn.query(
+      `CREATE TABLE IF NOT EXISTS \`${cfg.database.replace(/`/g, '')}\`.__init_probe (id INT)`,
+    );
+    await conn.query(`DROP TABLE \`${cfg.database.replace(/`/g, '')}\`.__init_probe`);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -88,7 +100,13 @@ export async function testDbConnection(cfg: DbConnectionConfig): Promise<DbConne
 export function buildDatabaseUrl(cfg: DbConnectionConfig): string {
   const u = encodeURIComponent(cfg.user);
   const p = encodeURIComponent(cfg.password);
-  return `mysql://${u}:${p}@${cfg.host}:${cfg.port}/${cfg.database}`;
+  // charset is pinned to utf8mb4: testDbConnection creates the schema with
+  // utf8mb4/utf8mb4_unicode_ci, but the CONNECTION charset follows the
+  // server default when the URL says nothing — and a MySQL server whose
+  // character_set_server is latin1 (common on older images) would mangle
+  // the Chinese poems/sutras/chars data at write time, discoverable only
+  // as mojibake long after the wizard finished.
+  return `mysql://${u}:${p}@${cfg.host}:${cfg.port}/${cfg.database}?charset=utf8mb4`;
 }
 
 /**
@@ -100,36 +118,56 @@ export function buildDatabaseUrl(cfg: DbConnectionConfig): string {
  * a newline. The form input is validated server-side.
  */
 export function writeEnvVar(key: string, value: string): void {
-  const escaped = value.replace(/\n/g, '');
+  writeEnvVars({ [key]: value });
+}
+
+/**
+ * Set multiple env vars in ONE read-modify-write pass. Used by /api/init/db-config
+ * which writes DATABASE_URL + JWT_SECRET + COOKIE_SECURE together.
+ *
+ * Correctness rules:
+ *  - ALL occurrences of a managed key are replaced, not just the first.
+ *    A leftover duplicate (hand-editing, an old script) would be read by
+ *    last-win tools (docker-compose env_file) as the STALE value; dotenv
+ *    itself is first-win, so the two families of reader could disagree
+ *    about the same file.
+ *  - The file is written atomically: write to `<path>.tmp` in the same
+ *    directory, then rename over the target. A crash mid-write of the old
+ *    in-place writeFileSync could truncate .env and lose DATABASE_URL and
+ *    JWT_SECRET at once; rename is atomic on both POSIX and Windows.
+ */
+export function writeEnvVars(updates: Record<string, string>): void {
+  const escapedUpdates = Object.fromEntries(
+    Object.entries(updates).map(([k, v]) => [k, v.replace(/\n/g, '')]),
+  );
+  const keys = Object.keys(escapedUpdates);
   const content = existsSync(ENV_PATH) ? readFileSync(ENV_PATH, 'utf8') : '';
   const lines = content.split(/\r?\n/);
-  const re = new RegExp(`^\\s*${key}\\s*=`);
-  let replaced = false;
+  const remaining = new Set(keys);
   for (let i = 0; i < lines.length; i++) {
-    if (re.test(lines[i])) {
-      lines[i] = `${key}=${escaped}`;
-      replaced = true;
-      break;
+    const eq = lines[i].indexOf('=');
+    if (eq <= 0) continue;
+    const lineKey = lines[i].slice(0, eq).trim();
+    if (remaining.has(lineKey)) {
+      // Replace; do NOT remove from `remaining` on the first hit — a later
+      // duplicate of the same key must also be rewritten, or it would keep
+      // its stale value and shadow the new one under last-win semantics.
+      lines[i] = `${lineKey}=${escapedUpdates[lineKey]}`;
     }
   }
-  if (!replaced) {
-    lines.push(`${key}=${escaped}`);
+  for (const k of keys) {
+    // Only keys that never appeared in the file are appended.
+    if (content.split(/\r?\n/).some((l) => l.startsWith(`${k}=`))) continue;
+    lines.push(`${k}=${escapedUpdates[k]}`);
   }
   // Ensure trailing newline
   if (lines.length > 0 && lines[lines.length - 1] !== '') {
     lines.push('');
   }
-  writeFileSync(ENV_PATH, lines.join('\n'), 'utf8');
-}
-
-/**
- * Set multiple env vars in one pass. Used by /api/init/db-config which writes
- * DATABASE_URL + JWT_SECRET + COOKIE_SECURE together.
- */
-export function writeEnvVars(updates: Record<string, string>): void {
-  for (const [k, v] of Object.entries(updates)) {
-    writeEnvVar(k, v);
-  }
+  const newContent = lines.join('\n');
+  const tmpPath = `${ENV_PATH}.tmp`;
+  writeFileSync(tmpPath, newContent, 'utf8');
+  renameSync(tmpPath, ENV_PATH);
 }
 
 /**
@@ -192,40 +230,26 @@ export type SetupState = 'complete' | 'incomplete' | 'unknown';
 /**
  * Read the authoritative setup state.
  *
- * Note that this is NOT what the middleware uses: the edge runtime cannot
- * import mysql2, so the middleware can only look at the `setup_completed`
- * cookie. The cookie is a *hint* — it can go stale (a redeploy against a
- * fresh database leaves the browser holding a cookie that says "setup is
- * done" while the new database has no tables at all). `getSetupState()` is
- * the server-side truth that the root-layout guard uses to catch exactly
- * that case.
+ * This is the server-side truth used by the root-layout `SetupGuard`. It
+ * reads through `getConfig()` rather than issuing its own query: the root
+ * layout already resolves `site.url` (three times) on every render, and that
+ * helper loads all ~30 `app_config` rows with a 60s TTL plus concurrent-call
+ * collapsing. A dedicated query here added an unavoidable DB round-trip to
+ * every page render, directly inflating TTFB.
  */
 export async function getSetupState(): Promise<SetupState> {
   // No DATABASE_URL means the install was never configured — that is a
-  // positive "not initialized", not an unknown. The wizard's first step is
-  // precisely the form that fills this in.
+  // positive "not initialized", not an unknown.
   if (!process.env.DATABASE_URL) return 'incomplete';
   try {
-    const { getPool } = await import('./db');
-    const [rows] = await getPool().query<SetupFlagRow[]>(
-      `SELECT value FROM app_config WHERE \`key\` = 'setup.completed' LIMIT 1`,
-    );
-    return rows.length > 0 && rows[0].value === 'true' ? 'complete' : 'incomplete';
-  } catch (error) {
-    // A missing table is NOT an unknown — it is the clearest possible
-    // "this install has never been initialized". The flag we are asking
-    // about lives in `app_config`, so if that table is not there, the
-    // wizard has not run yet.
-    //
-    // This matters because "empty database" is the *normal* first-run
-    // state, and it used to be misread as "the database is unreachable".
-    // The consequence was the exact opposite of what a first-run visitor
-    // needs: the guard let the request through, the page rendered with
-    // database errors in the console, and the wizard was never reached.
-    //
-    // Everything else — a refused connection, a timeout, a DNS failure —
-    // really is "we cannot find out", and must not lock anyone out.
-    if (isMissingTableError(error)) return 'incomplete';
+    const { getConfig } = await import('./config');
+    const value = await getConfig('setup.completed');
+    // A missing table resolves to null inside getConfig(), which is the
+    // normal first-run state: the wizard has not created `app_config` yet.
+    return value === 'true' ? 'complete' : 'incomplete';
+  } catch {
+    // A refused connection, timeout or DNS failure really is "we cannot
+    // find out", and must not lock anyone out of the site.
     return 'unknown';
   }
 }
@@ -295,16 +319,44 @@ export async function isSetupRouteEnabled(): Promise<boolean> {
   // one path that legitimately returns true without asking the database.)
   if (!process.env.DATABASE_URL) return true;
   try {
-    const { getPool } = await import('./db');
-    const [rows] = await getPool().query<SetupFlagRow[]>(
-      `SELECT value FROM app_config WHERE \`key\` = 'setup.route_enabled' LIMIT 1`,
-    );
-    // The row is ABSENT -> closed. `setup.route_enabled` is written by
-    // `markSetupComplete()` (as 'false') and by `setSetupRouteEnabled()`,
-    // so its absence means "nobody ever made a decision", and the safe
-    // reading of an unmade decision on an unauthenticated door is closed.
-    if (rows.length === 0) return false;
-    return rows[0].value === 'true';
+    // The authoritative question is not "does the route_enabled row
+    // exist" but "has setup ever completed". During the wizard's step 3
+    // the tables are created phase by phase: after `init-tables` builds
+    // app_config there IS a table — but `setup.route_enabled` is only
+    // written by markSetupComplete() at the very END of the wizard (and
+    // then as 'false'). Keying the gate on that row alone closed every
+    // /api/init/* call from init-poems onward, mid-wizard, with 400
+    // setup_disabled: the gate answered "nobody ever made a decision"
+    // for a wizard that was standing in the middle of making it.
+    //
+    // So the gate asks the completed flag first: 'true' -> completed
+    // install, route closed unless an admin re-enabled it. Anything else
+    // (row missing, flag not 'true', or the whole table missing =
+    // ER_NO_SUCH_TABLE, the same "never completed" in an earlier phase)
+    // positively means "setup is not finished" and the door stays open.
+    // Only a database that CANNOT be consulted stays fail-closed: an
+    // unreachable database must never read as "permission granted"
+    // (same discipline as lib/auth.ts).
+    const { getConfig } = await import('./config');
+    const completed = await getConfig('setup.completed').catch((error: unknown) => {
+      // A missing table inside the config reader resolves to an empty map
+      // (null here) — that IS the fresh-install state, not a fault. Any
+      // other error is re-raised and handled by the catch below.
+      if (!isMissingTableError(error)) throw error;
+      return null;
+    });
+    if (completed === 'true') {
+      // Completed install: the route stays open only if an admin
+      // explicitly re-enabled it (Settings → Setup).
+      const { getPool } = await import('./db');
+      const [rows] = await getPool().query<SetupFlagRow[]>(
+        `SELECT value FROM app_config WHERE \`key\` = 'setup.route_enabled' LIMIT 1`,
+      );
+      return rows.length > 0 && rows[0].value === 'true';
+    }
+    // Not completed (flag missing, not 'true', or table absent): the
+    // wizard is the thing that completes it, so the route must be open.
+    return true;
   } catch {
     // Fail closed: an unreachable database cannot confirm that the setup
     // route should be open. Same discipline as `lib/auth.ts` — an
@@ -380,6 +432,10 @@ export async function markSetupComplete(): Promise<void> {
      ON DUPLICATE KEY UPDATE value = VALUES(value)`,
     [new Date().toISOString()],
   );
+  // This route writes app_config directly. Without an explicit invalidation
+  // the process-wide config cache could keep reporting "incomplete" for up
+  // to 60 seconds after the wizard finished.
+  clearConfigCache();
 }
 
 /**
@@ -392,4 +448,5 @@ export async function setSetupRouteEnabled(enabled: boolean): Promise<void> {
      ON DUPLICATE KEY UPDATE value = VALUES(value)`,
     [enabled ? 'true' : 'false'],
   );
+  clearConfigCache();
 }

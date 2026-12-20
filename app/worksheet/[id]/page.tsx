@@ -20,7 +20,7 @@ interface Props {
 export default async function WorksheetDetailPage({ params }: Props) {
   const { id } = await params;
   const user = await getCurrentUser();
-  if (!user) redirect(`/?auth=login&next=/worksheet/${id}`);
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/worksheet/${id}`)}`);
   const wid = Number(id);
   if (!Number.isInteger(wid)) notFound();
   const ws = await getWorksheet(wid);

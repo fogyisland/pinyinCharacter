@@ -13,11 +13,15 @@ export function StatCard({
   href?: string;
 }) {
   const content = (
-    <div className="rounded-lg border border-ink/10 bg-paper-soft p-4 flex items-center gap-3 transition-colors hover:border-seal/40">
-      <Icon className="h-6 w-6 text-seal shrink-0" />
+    <div className="card-paper flex items-center gap-3 rounded-lg p-4 transition-colors hover:border-seal/40">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-seal/10">
+        <Icon className="h-5 w-5 text-seal" />
+      </span>
       <div className="min-w-0">
-        <div className="text-xs text-ink-soft">{label}</div>
-        <div className="text-2xl font-serif text-ink tabular-nums truncate">{value}</div>
+        <div className="text-xs font-medium text-ink-faint">{label}</div>
+        <div className="truncate text-2xl font-semibold tracking-tight text-ink tabular-nums">
+          {value}
+        </div>
       </div>
     </div>
   );

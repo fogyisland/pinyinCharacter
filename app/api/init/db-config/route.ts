@@ -69,9 +69,19 @@ export async function POST(req: NextRequest) {
     const existingSecret = process.env.JWT_SECRET;
     const hasUsableSecret = typeof existingSecret === 'string' && existingSecret.length >= 32;
     const jwtSecret = hasUsableSecret ? existingSecret : generateJwtSecret();
-    // /init is only reachable pre-setup, so production here means the user
-    // is deploying prod for the first time. Lock down cookie transport.
-    const cookieSecure = process.env.NODE_ENV === 'production' ? 'true' : 'false';
+    // Same keep-existing policy as JWT_SECRET: an operator who deliberately
+    // set COOKIE_SECURE (e.g. an http staging domain under NODE_ENV=production,
+    // or an internal http reverse proxy) must not have it silently flipped
+    // to true by a re-run of step 1 — a secure cookie on an http origin is
+    // refused by the browser and every login would 401. Only a fresh
+    // install (no value at all) derives it from NODE_ENV.
+    const existingCookieSecure = process.env.COOKIE_SECURE;
+    const cookieSecure =
+      existingCookieSecure === 'true' || existingCookieSecure === 'false'
+        ? existingCookieSecure
+        : process.env.NODE_ENV === 'production'
+          ? 'true'
+          : 'false';
     writeEnvVars({
       DATABASE_URL: databaseUrl,
       JWT_SECRET: jwtSecret,

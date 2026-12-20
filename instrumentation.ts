@@ -13,8 +13,12 @@ export async function register() {
       if (completed) {
         const { initDb } = await import('./scripts/init-db');
         await initDb();
-        const { bootstrapScheduler } = await import('./lib/scheduler');
-        await bootstrapScheduler();
+        // The scheduler is a production background worker. Starting it in dev
+        // adds timers and seed scans to every HMR full reload for no benefit.
+        if (process.env.NODE_ENV === 'production') {
+          const { bootstrapScheduler } = await import('./lib/scheduler');
+          await bootstrapScheduler();
+        }
       } else {
         console.warn(
           '[instrumentation] Setup incomplete — visit /init to configure. Scheduler disabled.',

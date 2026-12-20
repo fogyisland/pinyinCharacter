@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
         cancelUrl: `${new URL(req.url).origin}/membership/cancel`,
       });
     } catch (err) {
-      return serviceUnavailable('paypal_unavailable', (err as Error).message);
+      console.error('[checkout] PayPal order creation failed:', err);
+      return serviceUnavailable('paypal_unavailable', '支付服务暂时不可用，请稍后再试');
     }
 
     const approveLink = order.links.find((l) => l.rel === 'approve');

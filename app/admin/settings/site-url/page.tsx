@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminSiteUrlPage() {
   const auth = await requireAdmin();
   if (!auth.ok) {
-    if (auth.reason === 'unauthenticated') redirect('/?auth=login');
+    if (auth.reason === 'unauthenticated') redirect('/login');
     redirect('/?error=forbidden');
   }
   // Never throws: this screen is where the URL gets configured, so it must

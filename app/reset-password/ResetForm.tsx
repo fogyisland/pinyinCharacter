@@ -41,24 +41,26 @@ export function ResetForm({ token, username }: { token: string; username: string
     <form onSubmit={onSubmit} className="space-y-3">
       <p className="text-sm text-ink-soft">你好,{username}。请输入新密码 (至少 8 位)。</p>
       <div>
-        <label className="block text-sm mb-1 text-ink">新密码</label>
+        <label htmlFor="reset-pw" className="block text-sm mb-1 text-ink">新密码</label>
         <input
+          id="reset-pw"
           type="password"
           value={pw}
           onChange={(e) => setPw(e.target.value)}
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           required
           minLength={8}
           maxLength={72}
         />
       </div>
       <div>
-        <label className="block text-sm mb-1 text-ink">再次输入</label>
+        <label htmlFor="reset-pw2" className="block text-sm mb-1 text-ink">再次输入</label>
         <input
+          id="reset-pw2"
           type="password"
           value={pw2}
           onChange={(e) => setPw2(e.target.value)}
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           required
           minLength={8}
           maxLength={72}

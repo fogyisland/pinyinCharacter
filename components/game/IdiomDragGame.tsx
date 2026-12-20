@@ -258,7 +258,7 @@ export function IdiomDragGame() {
         </button>
       </div>
     ),
-    [difficulty, nextRound, state.pool],
+    [difficulty, nextRound],
   );
 
   if (state.phase === 'loading') {

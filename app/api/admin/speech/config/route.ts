@@ -96,7 +96,8 @@ export async function PUT(req: NextRequest) {
     try {
       await setConfigBatch(updates, auth.user.id);
     } catch (error) {
-      return badRequest('validation', (error as Error).message);
+      console.error('[admin speech config] validation failed:', error);
+      return badRequest('validation', '配置不合法，请检查后重试');
     }
 
     // A key is a secret: the audit row says it changed, never what it is.

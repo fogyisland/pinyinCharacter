@@ -48,7 +48,13 @@ export async function sendEmail(msg: EmailMessage): Promise<void> {
   const at = new Date();
 
   if (transport === 'console') {
-    console.debug(`[email] To: ${msg.to} | Subject: ${msg.subject}\n${msg.text}`);
+    // Never print the body: password-reset and email-verification messages
+    // carry a live single-use token in the URL, and stdout is routinely
+    // shipped to a log aggregator readable by far more people than the
+    // mailbox owner.
+    console.info(
+      `[email] To: ${msg.to} | Subject: ${msg.subject} | Template: ${msg.template ?? 'none'} (body suppressed)`,
+    );
     await recordSend({ msg, status: 'console', at });
     return;
   }

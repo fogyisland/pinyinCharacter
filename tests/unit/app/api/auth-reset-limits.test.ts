@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
+const consumeResetTokenMock = vi.fn();
 const findValidResetRowMock = vi.fn();
-const markResetUsedMock = vi.fn();
 vi.mock('@/lib/password-reset', () => ({
+  consumeResetToken: (...args: unknown[]) => consumeResetTokenMock(...args),
   findValidResetRow: (...args: unknown[]) => findValidResetRowMock(...args),
-  markResetUsed: (...args: unknown[]) => markResetUsedMock(...args),
 }));
 
 const queryMock = vi.fn();
@@ -30,6 +30,7 @@ import { GET } from '@/app/api/auth/reset-info/route';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  consumeResetTokenMock.mockResolvedValue(null);
   findValidResetRowMock.mockResolvedValue(null);
   queryMock.mockReset();
   auditMock.mockReset();

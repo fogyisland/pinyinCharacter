@@ -64,15 +64,28 @@ export function lookAlikesOf(char: string): string[] {
  *
  * @param char one character.
  */
+const MAX_CACHED_STROKES = 4096;
+const strokeCache = new Map<string, Stroke[] | null>();
+
 export function strokesOf(char: string): Stroke[] | null {
+  const cached = strokeCache.get(char);
+  if (cached !== undefined) return cached;
+  let result: Stroke[] | null = null;
   try {
     const raw = JSON.parse(
       readFileSync(join(process.cwd(), 'public', 'strokes', `${char}.json`), 'utf-8'),
     ) as { medians: Stroke[] };
-    return Array.isArray(raw.medians) && raw.medians.length > 0 ? raw.medians : null;
+    result = Array.isArray(raw.medians) && raw.medians.length > 0 ? raw.medians : null;
   } catch {
-    return null;
+    // Missing stroke files are normal for characters outside the covered set.
+    result = null;
   }
+  if (strokeCache.size >= MAX_CACHED_STROKES) {
+    const oldest = strokeCache.keys().next().value;
+    if (oldest !== undefined) strokeCache.delete(oldest);
+  }
+  strokeCache.set(char, result);
+  return result;
 }
 
 /** The view type is declared in the pure module and re-used here. */

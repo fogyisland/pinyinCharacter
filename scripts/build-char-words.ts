@@ -34,6 +34,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadCorpus } from './lib/corpora';
 
 /** Word → toned pinyin, 413k phrases. */
 const PINYIN_URLS = [
@@ -166,32 +167,14 @@ export function parsePinyinWords(text: string): Map<string, string> {
  * The corpora are 3 MB and 6 MB and the CDN resets large transfers on this
  * link, so mirrors × retries are part of the build, not a nicety.
  */
-async function fetchText(urls: readonly string[], attempts = 2): Promise<string> {
-  let lastError: unknown = null;
-  for (const url of urls) {
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`fetch ${url} -> ${res.status}`);
-        return await res.text();
-      } catch (error) {
-        lastError = error;
-        console.log(`  attempt ${attempt}/${attempts} failed: ${String(error).slice(0, 80)}`);
-        if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
-      }
-    }
-  }
-  throw new Error(`every source failed: ${String(lastError)}`);
-}
-
 async function main(): Promise<void> {
   console.log('Fetching jieba frequencies...');
-  const jiebaText = await fetchText(JIEBA_URLS);
+  const jiebaText = await loadCorpus(JIEBA_URLS);
   const freqs = parseJiebaFrequencies(jiebaText);
   console.log(`  ${freqs.size} word frequencies`);
 
   console.log('Fetching the phrase-pinyin corpus...');
-  const pinyinText = await fetchText(PINYIN_URLS);
+  const pinyinText = await loadCorpus(PINYIN_URLS);
   const pinyins = parsePinyinWords(pinyinText);
   console.log(`  ${pinyins.size} words with pinyin`);
 

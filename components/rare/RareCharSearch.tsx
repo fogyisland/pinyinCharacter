@@ -21,11 +21,12 @@ export function RareCharSearch() {
 
   return (
     <input
+      aria-label="按字或拼音搜索"
       type="search"
       value={value}
       onChange={(e) => setValue(e.target.value)}
       placeholder="按字或拼音搜索..."
-      className="w-full rounded-md border border-ink/20 px-4 py-2 focus:border-seal focus:outline-none"
+      className="w-full rounded-md border border-ink/20 px-4 py-2 focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
     />
   );
 }

@@ -15,7 +15,7 @@ import radicalsData from '../data/radicals.json';
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJsonAuto } from '../lib/json-fs';
-import { describeDbError } from '../lib/db-error';
+import { describeDbError, isMissingTableError } from '../lib/db-error';
 import { pinyin as toPinyin } from 'pinyin-pro';
 // Type-only import: `lib/seed-runner` dynamically imports this module at
 // runtime, so a value import would create a cycle. A type import is erased
@@ -469,7 +469,7 @@ export interface AutoPopulateResult {
 }
 
 /**
- * PHASE 1: create the 25-table base schema (DDL is idempotent — re-runs are no-ops).
+ * PHASE 1: create the base tables from DDL (idempotent — re-runs are no-ops).
  * Also handles 2 idempotent ALTERs on `users` (disabled_at, email) that were added
  * post-launch. Returns total statements executed + current table count for the
  * wizard summary.
@@ -962,6 +962,46 @@ export interface CreateAdminStats {
   username: string;
 }
 
+/**
+ * Preflight checks for admin creation, WITHOUT touching the credential
+ * token. Returns null when creation may proceed, or a coded error the
+ * route turns into a 4xx.
+ *
+ * Why this exists: /api/init/create-admin consumes the one-shot token
+ * before inserting, and a failure between consume and INSERT destroyed
+ * the only copy of the operator's credentials. Running the two business
+ * refusals here — before the token is consumed — means "username taken"
+ * and "admin already exists" answer 4xx with the token intact, so the
+ * wizard's retry flow stays usable.
+ */
+export async function ensurePreflightForAdminCreation(): Promise<{
+  code: string;
+  message: string;
+} | null> {
+  const pool = getPool();
+  // The users table may not exist yet if this route is somehow called
+  // before init-tables — surface that as a 400 rather than a 500.
+  try {
+    const [admins] = await pool.query<UserIdRow[]>(`SELECT id FROM users WHERE is_admin = 1 LIMIT 1`);
+    if (admins.length > 0) {
+      return {
+        code: 'admin_already_exists',
+        message:
+          'This install already has an administrator. Use /admin/users to promote an account instead of creating another admin.',
+      };
+    }
+    return null;
+  } catch (error) {
+    if (isMissingTableError(error)) {
+      return {
+        code: 'tables_missing',
+        message: 'The users table does not exist yet — run the 创建表结构 phase first.',
+      };
+    }
+    throw error;
+  }
+}
+
 export async function createAdminUser(input: CreateAdminInput): Promise<CreateAdminStats> {
   const pool = getPool();
   // Refuse if username already exists (idempotent re-runs).
@@ -1060,10 +1100,21 @@ export interface InitDbStats {
   activateSeeded: boolean;
   /** Per-dataset seeding outcomes, keyed by dataset id. */
   seeds: SeedOutcome[];
+  /** Incremental migrations applied before seeding. */
+  migrations: { files: number; statements: number };
 }
 
 export async function initDb(): Promise<InitDbStats> {
   const tables = await initTables();
+
+  // Apply incremental migrations AFTER the base tables exist but BEFORE any
+  // seeding. Several datasets live in tables that only migrations create
+  // (`idioms`, `classes`, `speech_assessments`, …); seeding first made those
+  // datasets fail on a fresh database with ER_NO_SUCH_TABLE. The migrations
+  // are idempotent, so re-running this on an existing database is a no-op.
+  const { runMigrations } = await import('./migrate');
+  const migrations = await runMigrations();
+
   const appConfig = await initAppConfig();
   const poems = await initPoems();
   const sutras = await initSutras();
@@ -1088,6 +1139,7 @@ export async function initDb(): Promise<InitDbStats> {
     rareChars,
     activateSeeded,
     seeds,
+    migrations,
   };
 }
 

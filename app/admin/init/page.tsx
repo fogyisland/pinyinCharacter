@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminInitPage() {
   const auth = await requireAdmin();
   if (!auth.ok) {
-    if (auth.reason === 'unauthenticated') redirect('/?auth=login');
+    if (auth.reason === 'unauthenticated') redirect('/login');
     redirect('/?error=forbidden');
   }
   const report = await runInitChecks();

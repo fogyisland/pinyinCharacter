@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { THEME_KEY } from '@/lib/site-theme';
+import { DARK_THEME_COLOR, LIGHT_THEME_COLOR, THEME_KEY } from '@/lib/site-theme';
+
+/** Keep the browser chrome in sync with the painted page background. */
+function syncThemeColor(dark: boolean): void {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR);
+}
 
 export function ThemeToggle() {
   const [isDark, setIsDark] = useState(false);
@@ -17,6 +23,7 @@ export function ThemeToggle() {
       }
       const dark = saved === 'dark' || (saved !== 'light' && system.matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      syncThemeColor(dark);
       setIsDark(dark);
     }
     sync();
@@ -30,6 +37,7 @@ export function ThemeToggle() {
   function toggle() {
     const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = theme;
+    syncThemeColor(theme === 'dark');
     setIsDark(theme === 'dark');
     try {
       localStorage.setItem(THEME_KEY, theme);
@@ -40,7 +48,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      aria-label="夜间模式"
+      aria-label={isDark ? '切换到白天模式' : '切换到夜间模式'}
       aria-pressed={isDark}
       title={isDark ? '切换到白天' : '切换到黑夜'}
       onClick={toggle}

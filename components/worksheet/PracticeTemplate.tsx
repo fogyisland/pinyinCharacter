@@ -258,7 +258,7 @@ export function PracticeTemplate() {
                   2026-07-03: blank header in print). */}
               <div className="flex items-center justify-between border-b border-ink/20 pb-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <img src="/logo.svg" alt="字·韵" className="h-6 w-6" />
+                  <img src="/logo.svg" alt="字·韵" width={24} height={24} className="h-6 w-6" />
                   <span className="font-kai text-base text-ink">
                     字·韵 · {cellStyleLabel(cellStyle)}
                   </span>
@@ -287,7 +287,7 @@ export function PracticeTemplate() {
           >
             <div className="flex items-center justify-between border-b border-ink/20 pb-2 mb-3">
               <div className="flex items-center gap-2">
-                <img src="/logo.svg" alt="字·韵" className="h-6 w-6" />
+                <img src="/logo.svg" alt="字·韵" width={24} height={24} className="h-6 w-6" />
                 <span className="font-kai text-base text-ink">
                   字·韵 · {cellStyleLabel(cellStyle)}
                 </span>
@@ -311,7 +311,7 @@ export function PracticeTemplate() {
           >
             <div className="col-span-full flex items-center justify-between border-b border-ink/20 pb-2 mb-3">
               <div className="flex items-center gap-2">
-                <img src="/logo.svg" alt="字·韵" className="h-6 w-6" />
+                <img src="/logo.svg" alt="字·韵" width={24} height={24} className="h-6 w-6" />
                 <span className="font-kai text-base text-ink">
                   字·韵 · {cellStyleLabel(cellStyle)}
                 </span>

@@ -43,11 +43,12 @@ export function SutraSearch({ query }: Props) {
 
   return (
     <input
+      aria-label="搜索经名"
       type="search"
       value={value}
       onChange={(e) => setValue(e.target.value)}
       placeholder="搜索经名..."
-      className="w-full rounded-md border border-ink/20 bg-paper-soft px-3 py-2 text-base focus:border-seal focus:outline-none"
+      className="w-full rounded-md border border-ink/20 bg-paper-soft px-3 py-2 text-base focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
     />
   );
 }

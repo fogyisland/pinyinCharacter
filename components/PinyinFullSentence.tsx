@@ -84,7 +84,7 @@ export function PinyinFullSentence() {
           value={pinyin}
           onChange={(e) => setPinyin(e.target.value)}
           placeholder="ni3hao3 · wo3shi4lao3shi1"
-          className="mt-1 w-full rounded border p-2 focus:outline-none focus:ring-2 focus:ring-seal/30"
+          className="mt-1 w-full rounded border p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
         />
       </label>
       <p className="text-xs text-ink-faint">

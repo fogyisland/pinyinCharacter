@@ -52,7 +52,7 @@ function SuccessInner() {
   }, [poll]);
 
   return (
-    <main className="max-w-md mx-auto p-8 text-center space-y-4">
+    <main id="main" className="max-w-md mx-auto p-8 text-center space-y-4">
       {status === 'pending' && (
         <>
           <Loader2 className="h-12 w-12 mx-auto text-seal animate-spin" />

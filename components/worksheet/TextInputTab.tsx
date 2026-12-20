@@ -12,6 +12,7 @@ export function TextInputTab({ value, onChange }: Props) {
   return (
     <div>
       <textarea
+        aria-label="输入或粘贴汉字"
         value={text}
         onChange={(e) => {
           // 不在客户端过滤: React 19 之前的 controlled textarea 在 IME 组合中
@@ -22,7 +23,7 @@ export function TextInputTab({ value, onChange }: Props) {
         }}
         placeholder="输入或粘贴汉字,每个字一个格子..."
         rows={8}
-        className="w-full rounded-md border border-ink/20 p-3 font-serif text-lg focus:border-seal focus:outline-none"
+        className="w-full rounded-md border border-ink/20 p-3 font-serif text-lg focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
       />
       <p className="mt-2 text-xs text-ink-faint">{value.length} / 500 字</p>
     </div>

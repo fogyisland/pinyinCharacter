@@ -24,12 +24,13 @@ export function DictionarySearch() {
   return (
     <form onSubmit={handleSubmit} className="mb-4 flex gap-2">
       <input
+        aria-label="搜索拼音、汉字或英文"
         type="text"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="搜拼音 / 汉字 / 英文"
         maxLength={32}
-        className="flex-1 rounded border border-ink/30 bg-paper px-3 py-2 text-sm focus:border-seal focus:outline-none"
+        className="flex-1 rounded border border-ink/30 bg-paper px-3 py-2 text-sm focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
       />
       <button type="submit" className="btn-seal text-sm px-4">
         搜索

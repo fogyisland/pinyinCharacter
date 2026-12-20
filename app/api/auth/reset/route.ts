@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '@/lib/db';
 import { hashPassword, signSession, setSessionCookie, validatePassword } from '@/lib/auth';
-import { findValidResetRow, markResetUsed } from '@/lib/password-reset';
+import { consumeResetToken } from '@/lib/password-reset';
 import { writeAudit } from '@/lib/audit';
 import { checkAttemptLimit } from '@/lib/ratelimit';
 
@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
 
-  const row = await findValidResetRow(token);
+  // Claim the token atomically: only one concurrent request can succeed.
+  const row = await consumeResetToken(token);
   if (!row) {
     return NextResponse.json(
       { ok: false, error: { code: 'invalid_token', message: '链接已失效,请重新申请' } },
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
 
   const newHash = await hashPassword(newPassword);
   await pool.query(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, user.id]);
-  await markResetUsed(row.id);
+  // The token was already marked used atomically by consumeResetToken().
 
   // `ip` was resolved at the top of the handler, for the rate limit.
   const ua = req.headers.get('user-agent') ?? null;

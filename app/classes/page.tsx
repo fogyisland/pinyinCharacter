@@ -25,7 +25,7 @@ export default async function ClassesPage() {
   const session = token ? await verifySession(token) : null;
   // 班级页对未登录用户没有意义（没有身份就没有「我的班」），直接回首页
   // 打开登录框，而不是显示一个灰掉的空页面。
-  if (!session) redirect('/?auth=login');
+  if (!session) redirect('/login?next=%2Fclasses');
 
   return (
     <>

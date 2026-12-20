@@ -17,8 +17,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     );
   }
   const { id: idStr } = await params;
-  const id = parseInt(idStr, 10);
-  if (!Number.isFinite(id)) {
+  // parseInt('42abc') === 42 — require the whole segment to be a positive integer.
+  const id = Number(idStr);
+  if (!Number.isInteger(id) || id <= 0) {
     return NextResponse.json({ ok: false, error: { code: 'bad_id' } }, { status: 400 });
   }
   const c = await getCampaign(id);

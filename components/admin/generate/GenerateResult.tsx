@@ -122,7 +122,7 @@ export function BatchProgressView({
         aria-valuemax={100}
         aria-label="批量生成进度"
       >
-        <div className="h-full bg-seal transition-all" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-seal transition-[width]" style={{ width: `${pct}%` }} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 text-xs">
         {ALL_BATCH_FIELDS.map((f) => {

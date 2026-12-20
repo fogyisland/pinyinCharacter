@@ -5,6 +5,7 @@ import { sendEmail } from '@/lib/email';
 import { emailVerificationEmail } from '@/lib/email-templates';
 import { getRuntimeSiteUrl } from '@/lib/seo/config';
 import { writeAudit } from '@/lib/audit';
+import { checkAttemptLimit } from '@/lib/ratelimit';
 
 export const runtime = 'nodejs';
 
@@ -14,6 +15,14 @@ export async function POST(_req: NextRequest) {
     return NextResponse.json(
       { ok: false, error: { code: 'not_authenticated', message: '请先登录' } },
       { status: 401 },
+    );
+  }
+  // Each call sends an email; without a cooldown this is a free mail bomb.
+  const limit = checkAttemptLimit(`resend-verification:user:${user.id}`, 3, 60 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { ok: false, error: { code: 'rate_limited', message: '发送过于频繁，请一小时后再试' } },
+      { status: 429 },
     );
   }
   // Refuse if already verified.
@@ -36,7 +45,7 @@ export async function POST(_req: NextRequest) {
   const siteUrl = await getRuntimeSiteUrl();
   const tpl = emailVerificationEmail({
     username: user.username,
-    verifyUrl: `${siteUrl}/api/auth/verify-email?token=${encodeURIComponent(rawToken)}`,
+    verifyUrl: `${siteUrl}/verify-email?token=${encodeURIComponent(rawToken)}`,
     expiresInHours: 24,
   });
   try {

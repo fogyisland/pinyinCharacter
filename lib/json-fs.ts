@@ -33,13 +33,23 @@ export function readJsonAuto(path: string): unknown | null {
  * entries) — both are read repeatedly at runtime and benefit greatly from
  * memoization once decompressed.
  */
+const MAX_CACHE_ENTRIES = 4096;
 const cache = new Map<string, unknown>();
 
 export function readJsonAutoCached(path: string): unknown | null {
   const hit = cache.get(path);
   if (hit !== undefined) return hit;
   const value = readJsonAuto(path);
-  if (value !== null) cache.set(path, value);
+  if (value !== null) {
+    // A long-lived process otherwise keeps every character it has ever
+    // touched alive forever. FIFO eviction bounds the heap; a re-read is
+    // cheap compared with an unbounded cache on a busy instance.
+    if (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(path, value);
+  }
   return value;
 }
 

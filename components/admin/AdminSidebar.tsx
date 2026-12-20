@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Menu, X } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   AudioLines,
@@ -164,11 +164,20 @@ function NavLinks({
             aria-current={isActive ? 'page' : undefined}
             data-testid={`admin-nav-item-${item.href}`}
             className={
-              'flex items-center gap-2 px-3 py-2 rounded-md text-[15px] whitespace-nowrap ' +
-              (isActive ? 'bg-ink text-paper' : 'hover:bg-paper-deep/50 text-ink')
+              // The active row is a filled brand-blue pill on a white
+              // surface; the console palette is set in globals.css, so
+              // `bg-seal` here is the console's accent (blue-600), not the
+              // public site's seal red.
+              'flex items-center gap-2.5 px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap transition-colors ' +
+              (isActive
+                ? 'bg-seal text-white font-medium shadow-sm'
+                : 'hover:bg-paper-deep text-ink-soft hover:text-ink')
             }
           >
-            <Icon className="h-[18px] w-[18px] shrink-0 opacity-80" aria-hidden="true" />
+            <Icon
+              className={'h-4 w-4 shrink-0 ' + (isActive ? 'opacity-100' : 'opacity-70')}
+              aria-hidden="true"
+            />
             {item.label}
           </Link>
         );
@@ -207,19 +216,19 @@ function Section({
 }) {
   const panelId = `${idPrefix}-group-${index}`;
   return (
-    <div className="flex flex-col gap-0.5 mb-1">
+    <div className="flex flex-col gap-0.5 mb-2">
       <button
         type="button"
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={onToggle}
         data-testid={`admin-nav-group-${group.label}`}
-        className="flex items-center gap-1.5 px-3 pt-3.5 pb-1.5 text-[13px] font-medium text-ink-soft/70 select-none hover:text-ink-soft"
+        className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-faint select-none hover:text-ink-soft transition-colors"
       >
         {isOpen ? (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
         )}
         {group.label}
       </button>
@@ -260,7 +269,11 @@ export function AdminSidebar({ currentPath }: { currentPath: string }) {
   // group and nothing else: the sidebar is folded, like the catalogue
   // on the MCP page.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(
-    () => new Set(activeGroupLabel ? [activeGroupLabel] : []),
+    // A SaaS console keeps its navigation visible: all groups start open,
+    // instead of the one-group-at-a-time folding the paper-styled sidebar
+    // used. The fold controls stay, so an operator with a short screen can
+    // still collapse what they do not need.
+    () => new Set(groups.map((group) => group.label)),
   );
 
   // Moving to another page opens the group of that page. The state is
@@ -292,26 +305,24 @@ export function AdminSidebar({ currentPath }: { currentPath: string }) {
   const openAll = () => setOpenGroups(new Set(groups.map((group) => group.label)));
   const closeAll = () => setOpenGroups(new Set<string>());
 
-  const [mobileOpen, setMobileOpen] = useState(false);
-
   const sections = (idPrefix: string, onNavigate?: () => void) => (
     <>
-      <div className="flex items-center justify-end gap-1.5 px-3 pt-3 pb-1 text-xs">
+      <div className="flex items-center justify-end gap-1.5 px-3 pb-2 text-[11px]">
         <button
           type="button"
           onClick={openAll}
-          className="text-seal/80 hover:underline"
+          className="text-ink-faint hover:text-seal transition-colors"
           disabled={openGroups.size >= groups.length}
         >
           展开全部
         </button>
-        <span className="text-ink-faint/60" aria-hidden="true">
+        <span className="text-ink-faint/40" aria-hidden="true">
           /
         </span>
         <button
           type="button"
           onClick={closeAll}
-          className="text-seal/80 hover:underline"
+          className="text-ink-faint hover:text-seal transition-colors"
           disabled={openGroups.size === 0}
         >
           折叠全部
@@ -333,51 +344,66 @@ export function AdminSidebar({ currentPath }: { currentPath: string }) {
   );
 
   return (
-    <>
-      {/* 移动端汉堡按钮(放在 nav 之外,父容器 flex 会把它推右) */}
-      <div className="md:hidden flex items-center justify-between px-4 py-2 border-b border-ink/10 bg-paper-soft">
-        <span className="font-kai text-base text-ink">管理后台</span>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="p-2 -mr-2 text-ink"
-          aria-label="打开菜单"
-        >
-          <Menu size={22} />
-        </button>
-      </div>
+    /* Desktop rail only. Below md the navigation is a drawer owned by
+       AdminShell (whose header carries the trigger), so this component
+       renders nothing at all on a phone — that keeps the "where is the
+       menu button" question answered in exactly one place. */
+    <nav className="hidden w-60 shrink-0 flex-col self-start border-r border-ink/10 bg-paper-soft px-2 pb-16 pt-3 md:flex md:sticky md:top-16 md:max-h-[calc(100vh-4rem)] md:overflow-y-auto">
+      {sections('desktop')}
+    </nav>
+  );
+}
 
-      {/* 桌面端侧栏(md 及以上) */}
-      <nav className="hidden md:flex flex-col w-56 shrink-0 border-r border-ink/10 min-h-[calc(100vh-4rem)] max-h-[calc(100vh-4rem)] overflow-y-auto p-2">
-        {sections('desktop')}
-      </nav>
+/**
+ * The navigation list for the mobile drawer, without the rail chrome.
+ *
+ * Split out so AdminShell can own the drawer's open state and its close
+ * button: two components each keeping their own `open` flag is how a
+ * console ends up with a drawer that opens from the header but cannot be
+ * closed from inside it.
+ */
+export function AdminMobileNav({
+  currentPath,
+  onNavigate,
+}: {
+  currentPath: string;
+  onNavigate?: () => void;
+}) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const groups = useMemo(
+    () =>
+      ADMIN_NAV_GROUPS.map((g) => ({
+        ...g,
+        items: g.items.filter((item) => !item.devOnly || !isProd),
+      })).filter((g) => g.items.length > 0),
+    [isProd],
+  );
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(
+    () => new Set(groups.map((group) => group.label)),
+  );
+  const toggleGroup = (label: string) => {
+    setOpenGroups((previous) => {
+      const next = new Set(previous);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  };
 
-      {/* 移动端全屏抽屉(md 以下) */}
-      {mobileOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-50 bg-ink/40"
-          onClick={() => setMobileOpen(false)}
-        >
-          <div
-            className="absolute right-0 top-0 h-full w-64 max-w-[calc(100vw-2rem)] bg-paper-soft p-4 shadow-paper-lg overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-center mb-4">
-              <span className="font-kai text-lg text-ink">管理后台</span>
-              <button
-                onClick={() => setMobileOpen(false)}
-                aria-label="关闭菜单"
-                className="p-2 -mr-2 text-ink"
-              >
-                <X size={22} />
-              </button>
-            </div>
-            <nav className="flex flex-col">
-              {sections('mobile', () => setMobileOpen(false))}
-            </nav>
-          </div>
-        </div>
-      )}
-    </>
+  return (
+    <nav className="flex flex-col">
+      {groups.map((group, index) => (
+        <Section
+          key={group.label}
+          group={group}
+          index={index}
+          currentPath={currentPath}
+          isOpen={openGroups.has(group.label)}
+          onToggle={() => toggleGroup(group.label)}
+          onNavigate={onNavigate}
+          idPrefix="mobile"
+        />
+      ))}
+    </nav>
   );
 }

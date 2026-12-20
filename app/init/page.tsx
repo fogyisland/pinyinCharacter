@@ -9,17 +9,11 @@ export const dynamic = 'force-dynamic';
 /** RSC orchestrator for /init. Decides which of 3 wizard screens to show
  *  (or the locked card).
  *
- *  Cookie-set note (Next.js 15.5+): server-component pages cannot call
- *  `cookies().set()` directly ("Cookies can only be modified in a Server
- *  Action or Route Handler"). We therefore fire the Server Action
- *  `markSetupCompletedCookie` from a tiny client-side sibling that mounts
- *  when the locked card renders. The action sets `setup_completed=1` for
- *  10 years, after which subsequent navigation passes the cookie-only
- *  middleware check (Task 3) without bouncing back to /init.
- *
- *  Without this cookie, a fresh browser landing on /init after setup was
- *  already completed elsewhere would be trapped in a redirect loop
- *  (middleware: /login → /init → /login).
+ *  The `setup_completed` cookie is now compatibility-only: middleware no
+ *  longer gates on it and `SetupGuard` always asks the database. We still
+ *  set it from the tiny client sibling (Next.js 15.5+ forbids `cookies().set()`
+ *  in a server component) so older tooling and deployments that inspect it
+ *  keep working.
  */
 export default async function InitOrchestrator() {
   if (await isSetupComplete()) {

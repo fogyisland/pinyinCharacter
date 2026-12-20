@@ -204,7 +204,7 @@ function pickDistractors(
   pool: readonly CatchChar[],
   target: CatchChar,
   count: number,
-  rng: () => number,
+  _rng: () => number,
 ): CatchChar[] {
   const candidates = pool.filter((c) => c.char !== target.char);
   if (candidates.length === 0) return [];
@@ -320,7 +320,7 @@ export function classifyCatch(
 export function pickTarget(
   pool: readonly CatchChar[],
   seed: number,
-  minDistractors = 1,
+  _minDistractors = 1,
 ): CatchChar | null {
   if (pool.length === 0) return null;
   const rng = makeRng(seed);

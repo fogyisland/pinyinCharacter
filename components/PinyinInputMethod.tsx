@@ -120,7 +120,7 @@ export function PinyinInputMethod() {
           }
         }}
         placeholder="输入拼音 (如: nihao 或 ni3hao3)"
-        className="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-seal/30"
+        className="w-full p-2 border rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
       />
       <div className="min-h-[2rem] p-2 bg-paper-deep rounded border text-lg">
         {committed}

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { verifySession, SESSION_COOKIE_NAME } from '@/lib/auth';
@@ -9,11 +10,14 @@ import { HistoryList } from '@/components/HistoryList';
 import { PageContainer, SectionTitle } from '@/components/common/PageContainer';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function HistoryPage(props: { searchParams: Promise<{ favorite?: string }> }) {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
-  if (!session) redirect('/?auth=login');
+  if (!session) redirect('/login?next=%2Fhistory');
 
   const sp = await props.searchParams;
   const favorite = sp.favorite === 'true';

@@ -51,7 +51,6 @@ export default async function AdminSeedPage() {
   });
 
   const complete = rows.filter((r) => r.complete).length;
-  const missing = rows.length - complete;
   const missingRows = rows.reduce((sum, r) => sum + r.missing, 0);
 
   return (

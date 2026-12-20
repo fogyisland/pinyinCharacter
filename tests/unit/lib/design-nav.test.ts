@@ -21,13 +21,27 @@ describe('the header navigation', () => {
   });
 
   it('keeps the group order meaningful (teaching right after learning tools)', () => {
-    // 分组在 NAV_LINKS 里的出现顺序就是渲染顺序：先字典，再学习工具，
-    // 再诗词，再教学，最后游戏与留言。
+    // 分组在 NAV_LINKS 里的出现顺序就是渲染顺序：先字典与声律，再经典
+    // 与文化（含各地技艺），接着非遗、国潮与历史，然后是学习工具、教学、
+    // 游戏与留言。
     const seen: string[] = [];
     for (const link of NAV_LINKS) {
       if (seen[seen.length - 1] !== link.group) seen.push(link.group);
     }
-    expect(seen).toEqual(['dictionary', 'prosody', 'classics', 'culture', 'worksheet', 'teach', 'game', 'feedback']);
+    expect(seen).toEqual([
+      'dictionary',
+      'prosody',
+      'classics',
+      'culture',
+      'heritage',
+      'guochao',
+      'guohua',
+      'history',
+      'worksheet',
+      'teach',
+      'game',
+      'feedback',
+    ]);
   });
 
   it('has no duplicate hrefs', () => {
@@ -35,9 +49,21 @@ describe('the header navigation', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
-  it('keeps eight top-level groups and exposes the new learning destinations', () => {
-    expect(Object.keys(NAV_GROUPS)).toHaveLength(8);
-    expect(NAV_LINKS.map(link => link.href)).toEqual(expect.arrayContaining(['/prosody', '/culture', '/idioms', '/calligraphy']));
+  it('keeps twelve top-level groups and exposes the new learning destinations', () => {
+    expect(Object.keys(NAV_GROUPS)).toHaveLength(12);
+    expect(NAV_LINKS.map(link => link.href)).toEqual(
+      expect.arrayContaining([
+        '/prosody',
+        '/culture',
+        '/idioms',
+        '/calligraphy',
+        '/heritage',
+        '/guochao',
+        '/guohua',
+        '/dynasties',
+        '/regional-arts',
+      ]),
+    );
   });
 
   it('offers the classroom page and the dictation tool in the header', () => {

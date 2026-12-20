@@ -85,7 +85,10 @@ export function stashAdminCredentials(input: {
   return token;
 }
 
-/** Consume a token (one-shot). Returns credentials or null on miss/expiry. */
+/** Consume a token (one-shot). Returns credentials or null on miss/expiry.
+ *  On failure the caller may hand the token back via restore-after-fail
+ *  semantics: put the credentials entry back under the same token so the
+ *  wizard's retry button keeps working. */
 export function consumeAdminCredentials(
   token: string,
 ): { username: string; password: string; email?: string } | null {
@@ -98,6 +101,38 @@ export function consumeAdminCredentials(
   }
   store.delete(token);
   return { username: v.username, password: v.password, email: v.email };
+}
+
+/**
+ * Put a consumed (but not expired) token back into the store.
+ *
+ * Used by /api/init/create-admin: it consumes BEFORE the INSERT, and if
+ * the INSERT fails the credentials must survive — otherwise the retry
+ * button replays a dead token and the operator is locked out of the
+ * wizard. The expiry timestamp is NOT extended.
+ */
+export function restoreAdminCredentials(
+  token: string,
+  creds: { username: string; password: string; email?: string; expiresAt: number },
+): void {
+  const { store } = getState();
+  if (creds.expiresAt < Date.now()) return; // already expired — nothing to restore
+  store.set(token, creds);
+}
+
+export function peekAdminCredentials(token: string): boolean {
+  const v = getState().store.get(token);
+  return !!v && v.expiresAt >= Date.now();
+}
+
+/** Read the full stored entry (including expiry) WITHOUT consuming it.
+ *  Used by create-admin so a failed INSERT can restore exactly what was
+ *  there, TTL included. */
+export function getStateEntry(
+  token: string,
+): { username: string; password: string; email?: string; expiresAt: number } | null {
+  const v = getState().store.get(token);
+  return v ? { ...v } : null;
 }
 
 /** Drop entries past their TTL. Called manually by tests; auto-runs every 60s. */

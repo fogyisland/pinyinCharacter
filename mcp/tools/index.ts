@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerCharTools } from './chars';
+import { registerCultureTools } from './culture';
 import { registerClassicTools } from './classics';
 import { registerPoemTools } from './poems';
 import { registerPinyinTools } from './pinyin';
@@ -27,4 +28,5 @@ export function registerAllTools(server: McpServer): void {
   registerSutraTools(server);
   registerClassicTools(server);
   registerSpeechTools(server);
+  registerCultureTools(server);
 }

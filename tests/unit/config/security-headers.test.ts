@@ -15,9 +15,9 @@
  *   - Referrer-Policy — the URL of a page is not leaked to the third
  *     party it links to. The site has page URLs that carry the reading
  *     position, and a reset-password link that carries a token.
- *   - Permissions-Policy — the browser features the site does not use
- *     (camera, microphone, geolocation) are switched off for the whole
- *     origin.
+ *   - Permissions-Policy — unused browser features (camera, geolocation) are
+ *     switched off for the whole origin; microphone is scoped to self for
+ *     pronunciation practice (SpeechRecognition / getUserMedia).
  *
  * ⚠️ There is deliberately NO Content-Security-Policy. The layout carries
  * three inline <script> blocks (the async stylesheet flip, and two JSON-LD
@@ -62,8 +62,8 @@ describe('the security headers', () => {
     );
   });
 
-  it('sends a Permissions-Policy that switches off the unused features', () => {
-    expect(source, 'the site must switch off the features it does not use').toContain(
+  it('sends a Permissions-Policy that restricts browser features', () => {
+    expect(source, 'the site must restrict browser features').toContain(
       'Permissions-Policy',
     );
     const match = source.match(
@@ -71,11 +71,11 @@ describe('the security headers', () => {
     );
     expect(match, 'the Permissions-Policy must be a literal string').toBeTruthy();
     const value = match![1];
-    for (const feature of ['camera', 'microphone', 'geolocation']) {
-      expect(value, `Permissions-Policy must switch off ${feature}`).toContain(
-        feature,
-      );
-    }
+    expect(value, 'camera must remain switched off').toContain('camera=()');
+    expect(value, 'geolocation must remain switched off').toContain('geolocation=()');
+    expect(value, 'microphone must be allowed for same-origin pronunciation practice').toContain(
+      'microphone=(self)',
+    );
   });
 
   it('applies them to every route', () => {

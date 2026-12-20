@@ -7,7 +7,7 @@ import {
   mkdirSync,
   readdirSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from './db';
 import { CharContentSchema, ContentManifestSchema } from '@/scripts/schemas/content';
@@ -18,6 +18,27 @@ import { readJsonAuto } from './json-fs';
 
 const CONTENT_DIR = join(process.cwd(), 'data', 'content');
 const MANIFEST_FILE = join(process.cwd(), 'data', 'content-manifest.json');
+
+/**
+ * Build the path of a per-character content file, refusing anything that
+ * could escape CONTENT_DIR. Page routes used to pass `decodeURIComponent()`
+ * output straight through here, so `/stories/..%2F..%2Fpackage` could probe
+ * arbitrary JSON files in the repository root.
+ */
+function safeContentFilePath(char: string): string | null {
+  if (
+    !char ||
+    char.includes('/') ||
+    char.includes('\\') ||
+    char.includes('\0') ||
+    char.includes('..')
+  ) {
+    return null;
+  }
+  const filePath = resolve(CONTENT_DIR, `${char}.json`);
+  if (!filePath.startsWith(CONTENT_DIR + sep)) return null;
+  return filePath;
+}
 
 /**
  * Parsed-content cache.
@@ -35,6 +56,15 @@ const MANIFEST_FILE = join(process.cwd(), 'data', 'content-manifest.json');
  * writeContent() so an admin edit takes effect immediately.
  */
 const parsedContentCache = new Map<string, CharContent>();
+const MAX_PARSED_CONTENT_ENTRIES = 4096;
+
+function cacheParsedContent(filePath: string, value: CharContent): void {
+  if (parsedContentCache.size >= MAX_PARSED_CONTENT_ENTRIES) {
+    const oldest = parsedContentCache.keys().next().value;
+    if (oldest !== undefined) parsedContentCache.delete(oldest);
+  }
+  parsedContentCache.set(filePath, value);
+}
 
 /**
  * A row of the legacy `chars` table, read by the DB fallback below.
@@ -106,14 +136,16 @@ export async function getContent(
   // 1. Read from data/content/<char>.json (preferred). The Up/ deploy bundle
   //    ships .json.gz for these; readJsonAuto tries .json then .json.gz.
   if (!opts.dbOnly) {
-    const filePath = join(CONTENT_DIR, `${char}.json`);
-    const cached = parsedContentCache.get(filePath);
-    if (cached) return cached;
-    const raw = readJsonAuto(filePath);
-    if (raw) {
-      const parsed = CharContentSchema.parse(raw);
-      parsedContentCache.set(filePath, parsed);
-      return parsed;
+    const filePath = safeContentFilePath(char);
+    if (filePath) {
+      const cached = parsedContentCache.get(filePath);
+      if (cached) return cached;
+      const raw = readJsonAuto(filePath);
+      if (raw) {
+        const parsed = CharContentSchema.parse(raw);
+        cacheParsedContent(filePath, parsed);
+        return parsed;
+      }
     }
   }
 

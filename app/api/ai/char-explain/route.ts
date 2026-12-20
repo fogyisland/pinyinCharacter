@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user) return unauthorized('unauthenticated', 'login required');
     const parsed = Schema.safeParse(await req.json());
-    if (!parsed.success) return badRequest('validation', parsed.error.message);
+    if (!parsed.success) return badRequest('validation', parsed.error.issues[0]?.message ?? '输入不合法');
     if (!(await hasFeature(user.id, 'ai_calls'))) {
       return forbidden('membership_required', '需要 AI 调用会员');
     }

@@ -125,6 +125,22 @@ describe('the deploy packager exclusion rules', () => {
     }
   });
 
+  it('does not ship stale worktrees or raw AI source artwork', () => {
+    // Both used to bloat Up/ by ~950 MB total: the worktree carried a full
+    // source/data snapshot, and assets/ai-images holds the raw JPGs from which
+    // the already-shipped public/images/*.webp were generated.
+    expect(
+      dirs([
+        '.worktrees',
+        '.worktrees/worksheet-trace-fill',
+        'assets/ai-images',
+        'assets/ai-images/guochao',
+        'assets',
+        'scripts',
+      ]),
+    ).toEqual([true, true, true, true, false, false]);
+  });
+
   it('keeps the path-based excludes working', () => {
     // These are matched by path, not by name, and they are deeper.
     expect(paths(['scripts/fonts/staging', 'assets/fonts', 'scripts/fonts', 'assets'])).toEqual([

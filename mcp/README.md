@@ -51,9 +51,14 @@ session belongs to the user who opened it: another user's bearer gets **403**.
 
 ## The tools
 
-Twenty tools, all read-only. Nineteen of them answer from the files the
-pages read; `synthesize_speech` calls the same TTS upstream the site's own
-play button uses. No database is touched.
+Thirty-eight tools, all read-only. All but `synthesize_speech` answer from the
+files the pages read; `synthesize_speech` calls the same TTS upstream the site's
+own play button uses. No database is touched.
+
+Besides the core character/pinyin/poetry tools, the MCP server exposes every
+content column of the site: 成语、罕见字、传统文化、国潮、国画、非遗、传统节日、
+各地技艺与朝代. After copying a new `data/content/` bundle, regenerate the
+rare-character index with `npm run rare:index` so `list_rare_chars` stays current.
 
 | Tool | What it answers |
 | --- | --- |
@@ -77,6 +82,24 @@ play button uses. No database is touched.
 | `get_classic_outline` | the chapter list of one classical book — the label of every chapter, without the text |
 | `get_classic_chapter` | one chapter of a classical book: its label and its text line by line, with the pinyin |
 | `synthesize_speech` | the spoken reading of a piece of text, as an MP3 audio block together with the metadata of the synthesis |
+| `list_idioms` | the idiom collection with word, pinyin, meaning, level and category |
+| `get_idiom` | one idiom: pinyin, meaning, level, category and source |
+| `list_rare_chars` | rare Han characters with their reading and meaning |
+| `get_rare_char` | one rare character: reading, meaning, variants and etymology |
+| `list_culture_topics` | the five traditional-culture themes |
+| `get_culture_topic` | one theme: introduction, readings and common-knowledge entries |
+| `list_guochao_trends` | the current Chinese-trend movements |
+| `get_guochao_trend` | one trend: why it is popular, examples, colours and cities |
+| `list_guohua_entries` | six dynasties of Chinese painting and four traits of modern animation |
+| `get_guohua_detail` | one long-form article with chapters and classical quotations |
+| `list_heritage_items` | the intangible cultural heritage items |
+| `get_heritage_item` | one item: origin, technique, status and transmission notes |
+| `list_festivals` | the traditional festivals with dates and customs |
+| `get_festival` | one festival: origin, explained customs and a related poem |
+| `list_regional_arts` | traditional arts by region and category |
+| `get_regional_art` | one art: origin, development, works and transmission |
+| `list_dynasties` | the dynasty timeline |
+| `get_dynasty` | one dynasty: events, figures, culture and site links |
 
 The registry lives in `mcp/tools/` — one file per subject, each registering
 its own tools through `registerTool`. `tests/unit/mcp/route.test.ts` pins the

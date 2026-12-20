@@ -18,11 +18,12 @@ export function PoemSearch({ dynasty, q, onDynastyChange, onQChange }: Props) {
   return (
     <div className="space-y-3">
       <input
+        aria-label="搜索诗词标题或作者"
         type="search"
         value={q}
         onChange={(e) => onQChange(e.target.value)}
         placeholder="搜索标题或作者..."
-        className="w-full rounded-md border border-ink/20 bg-paper-soft px-3 py-2 text-base focus:border-seal focus:outline-none"
+        className="w-full rounded-md border border-ink/20 bg-paper-soft px-3 py-2 text-base focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
       />
       <div className="flex items-center gap-1 border-b border-ink/10">
         {TABS.map((t) => (

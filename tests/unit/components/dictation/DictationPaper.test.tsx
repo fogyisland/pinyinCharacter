@@ -141,4 +141,23 @@ describe('DictationPaper', () => {
     render(<DictationPaper items={many} mode="blank" />);
     expect(document.querySelectorAll('[data-dictation-name-line]')).toHaveLength(2);
   });
+
+  it('lays items out as wrapping groups, not one stacked row per item', () => {
+    // Regression: ten single-character items used to print as ten nearly
+    // empty rows because each item was a full-width block in a `space-y`
+    // stack. Items must flow inline and wrap.
+    const ten: DictationItem[] = Array.from({ length: 10 }, (_, i) =>
+      item(String.fromCharCode(0x4e00 + i)),
+    );
+    render(<DictationPaper items={ten} mode="blank" />);
+    const rows = [...document.querySelectorAll('[data-dictation-row]')];
+    expect(rows).toHaveLength(10);
+    for (const row of rows) {
+      expect((row as HTMLElement).className).toContain('inline-flex');
+      expect((row as HTMLElement).className).not.toContain('w-full');
+    }
+    const container = rows[0].parentElement as HTMLElement;
+    expect(container.className).toContain('flex-wrap');
+    expect(container.className).not.toContain('space-y');
+  });
 });

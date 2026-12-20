@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2';
+import type { ResultSetHeader } from 'mysql2';
 import { getPool } from '@/lib/db';
 import { hashPassword, signSession, setSessionCookie } from '@/lib/auth';
 import { writeAudit } from '@/lib/audit';
@@ -9,10 +9,6 @@ import { welcomeEmail, emailVerificationEmail } from '@/lib/email-templates';
 import { issueVerificationToken } from '@/lib/email-verification';
 import { getRuntimeSiteUrl } from '@/lib/seo/config';
 import { checkAttemptLimit } from '@/lib/ratelimit';
-
-interface CountRow extends RowDataPacket {
-  n: number;
-}
 
 /** The subset of a mysql2 driver error the duplicate-entry branch inspects. */
 interface MysqlDriverError {
@@ -54,36 +50,17 @@ export async function POST(req: NextRequest) {
   const { username, email, password } = parsed.data;
 
   const pool = getPool();
-  // Whether this account becomes the administrator.
-  //
-  // The rule is: the FIRST account of an empty install is the admin, and
-  // NOBODY ever becomes an admin through this route afterwards. The old
-  // check ("is the users table empty?") was two separate problems:
-  //
-  //   1. It stayed true for as long as the table was empty, so on a
-  //      freshly-provisioned database the first anonymous caller to hit
-  //      /api/auth/register became an administrator — even though the
-  //      setup wizard was still running.
-  //   2. `SELECT COUNT(*)` and the `INSERT` were not in one transaction,
-  //      so two concurrent requests could both observe an empty table
-  //      and both insert an admin.
-  //
-  // The admin is now granted only when there is no administrator at all.
-  // An existing admin is what makes the install "already initialized",
-  // and the check is a single indexed query — so the race window is the
-  // same as the INSERT's, and the wizard (not this route) is what
-  // creates the first administrator.
-  const [admins] = await pool.query<CountRow[]>(
-    `SELECT COUNT(*) AS n FROM users WHERE is_admin = 1`,
-  );
-  const isFirst = Number(admins[0]?.n ?? 0) === 0;
-
+  // Self-registration NEVER grants administrator rights. The setup wizard's
+  // /api/init/create-admin is the only path that creates the first admin;
+  // later ones are promoted explicitly by an existing admin. The previous
+  // "first account becomes admin" rule handed full control to whoever
+  // happened to register while the wizard was still running.
   const hash = await hashPassword(password);
   let userId: number;
   try {
     const [res] = await pool.query<ResultSetHeader>(
-      `INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)`,
-      [username, email, hash, isFirst ? 1 : 0],
+      `INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, 0)`,
+      [username, email, hash],
     );
     userId = Number(res.insertId);
   } catch (e: unknown) {
@@ -105,7 +82,7 @@ export async function POST(req: NextRequest) {
 
   // `ip` was resolved at the top of the handler, for the rate limit.
   const ua = req.headers.get('user-agent') ?? null;
-  await writeAudit({ userId, event: 'register', metadata: { isFirst, email }, ip, userAgent: ua });
+  await writeAudit({ userId, event: 'register', metadata: { email }, ip, userAgent: ua });
 
   // Send a welcome email — failures here MUST NOT block registration.
   // The user already has a session cookie + the audit row; if SMTP is
@@ -146,7 +123,7 @@ export async function POST(req: NextRequest) {
     const siteUrl = await getRuntimeSiteUrl();
     const tpl = emailVerificationEmail({
       username,
-      verifyUrl: `${siteUrl}/api/auth/verify-email?token=${encodeURIComponent(rawToken)}`,
+      verifyUrl: `${siteUrl}/verify-email?token=${encodeURIComponent(rawToken)}`,
       expiresInHours: 24,
     });
     await sendEmail({
@@ -174,7 +151,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const user = { id: userId, username, isAdmin: isFirst };
+  const user = { id: userId, username, isAdmin: false };
   const token = await signSession(user);
   await setSessionCookie(token, { secure: process.env.COOKIE_SECURE === 'true' });
   return NextResponse.json({ ok: true, data: { user } });

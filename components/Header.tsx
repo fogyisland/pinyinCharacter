@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -146,6 +146,23 @@ export function Header() {
   const currentPath = usePathname() ?? '';
   const links = filterNavLinks(safeMode);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    // Move focus into the drawer so keyboard and screen-reader users land in
+    // the navigation, and let Escape close it and return to the trigger.
+    drawerRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="border-t-[3px] border-t-ink border-b border-b-ink/20 bg-paper-soft">
@@ -183,23 +200,34 @@ export function Header() {
             </>
           )}
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen(true)}
             className="lg:hidden p-1 text-ink"
             aria-label="打开菜单"
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
           >
             <Menu size={22} />
           </button>
         </div>
       </div>
       {mobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-20 bg-ink/40"
-          onClick={() => setMobileOpen(false)}
-        >
+        <div className="lg:hidden fixed inset-0 z-20">
+          <button
+            type="button"
+            aria-label="关闭菜单"
+            className="absolute inset-0 bg-ink/40"
+            onClick={() => setMobileOpen(false)}
+          />
           <div
-            className="absolute right-0 top-0 h-full w-80 max-w-[calc(100vw-2rem)] bg-paper-soft p-5 shadow-paper-lg overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
+            id="mobile-nav-drawer"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="站点导航"
+            tabIndex={-1}
+            className="absolute right-0 top-0 h-full w-80 max-w-[calc(100vw-2rem)] bg-paper-soft p-5 shadow-paper-lg overflow-y-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-seal"
           >
             <div className="flex justify-between items-center mb-6">
               <span className="font-kai text-xl flex items-center gap-2">

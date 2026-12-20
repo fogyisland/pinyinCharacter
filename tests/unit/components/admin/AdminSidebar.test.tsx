@@ -145,7 +145,19 @@ describe('the admin navigation', () => {
   });
 });
 
-describe('the folded sidebar', () => {
+/**
+ * The sidebar's folding behaviour.
+ *
+ * A SaaS console keeps its navigation visible, so every group starts
+ * OPEN: the operator should be able to jump between sections without
+ * first uncovering the section list. The fold controls still exist, and
+ * an operator with a short screen folds what they do not need — that is
+ * what the "折叠全部" / a group heading is for.
+ *
+ * The group holding the current page is always among the open ones, so
+ * "where am I" is never hidden behind a fold.
+ */
+describe('the console sidebar', () => {
   it('shows every group as a heading', () => {
     render(<AdminSidebar currentPath="/admin" />);
     for (const group of ADMIN_NAV_GROUPS) {
@@ -153,41 +165,48 @@ describe('the folded sidebar', () => {
     }
   });
 
-  it('starts folded, so only the current page is on the screen', () => {
+  it('starts with every group expanded', () => {
     render(<AdminSidebar currentPath="/admin" />);
-    // The dashboard is in 概览 — that group is open, and it holds one entry.
-    expect(screen.getByTestId('admin-nav-item-/admin')).toBeInTheDocument();
-    // Every other group is folded away.
-    expect(screen.queryByTestId('admin-nav-item-/admin/mcp')).toBeNull();
-    expect(screen.queryByTestId('admin-nav-item-/admin/users')).toBeNull();
-    expect(screen.queryByTestId('admin-nav-item-/admin/logs')).toBeNull();
+    // Every entry of every group is visible from the start.
+    for (const group of ADMIN_NAV_GROUPS) {
+      for (const item of group.items) {
+        expect(screen.getByTestId(`admin-nav-item-${item.href}`)).toBeInTheDocument();
+      }
+    }
+    const heading = screen.getByTestId('admin-nav-group-运维');
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('opens the group of the page being looked at', () => {
-    render(<AdminSidebar currentPath="/admin/mcp" />);
-    expect(screen.getByTestId('admin-nav-item-/admin/mcp')).toBeInTheDocument();
-    // The AI settings share that group.
-    expect(screen.getByTestId('admin-nav-item-/admin/ai')).toBeInTheDocument();
-    // The dashboard's group is folded again.
-    expect(screen.queryByTestId('admin-nav-item-/admin')).toBeNull();
+  it('keeps the current page visible on every route', () => {
+    // The active entry must always be on screen — a nav that hides the
+    // page you are on is a nav you cannot use.
+    for (const path of ['/admin/mcp', '/admin/users', '/admin/logs', '/admin/settings/setup']) {
+      const { unmount } = render(<AdminSidebar currentPath={path} />);
+      expect(screen.getByTestId(`admin-nav-item-${path}`)).toBeInTheDocument();
+      unmount();
+    }
   });
 
   it('folds and unfolds a group by its heading', () => {
     render(<AdminSidebar currentPath="/admin" />);
     const heading = screen.getByTestId('admin-nav-group-运维');
 
-    expect(heading).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(heading);
     expect(heading).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('admin-nav-item-/admin/logs')).toBeInTheDocument();
-
     fireEvent.click(heading);
     expect(heading).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByTestId('admin-nav-item-/admin/logs')).toBeNull();
+
+    fireEvent.click(heading);
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('admin-nav-item-/admin/logs')).toBeInTheDocument();
   });
 
   it('opens and folds every group at once', () => {
     render(<AdminSidebar currentPath="/admin" />);
+
+    fireEvent.click(screen.getByRole('button', { name: '折叠全部' }));
+    expect(screen.queryByTestId('admin-nav-item-/admin')).toBeNull();
+    expect(screen.queryByTestId('admin-nav-item-/admin/logs')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: '展开全部' }));
     for (const group of ADMIN_NAV_GROUPS) {
@@ -195,15 +214,11 @@ describe('the folded sidebar', () => {
         expect(screen.getByTestId(`admin-nav-item-${item.href}`)).toBeInTheDocument();
       }
     }
-
-    fireEvent.click(screen.getByRole('button', { name: '折叠全部' }));
-    expect(screen.queryByTestId('admin-nav-item-/admin')).toBeNull();
-    expect(screen.queryByTestId('admin-nav-item-/admin/logs')).toBeNull();
   });
 
   it('follows the operator to another page', () => {
     const { rerender } = render(<AdminSidebar currentPath="/admin" />);
-    expect(screen.queryByTestId('admin-nav-item-/admin/users')).toBeNull();
+    expect(screen.getByTestId('admin-nav-item-/admin/users')).toBeInTheDocument();
 
     rerender(<AdminSidebar currentPath="/admin/users" />);
     expect(screen.getByTestId('admin-nav-item-/admin/users')).toBeInTheDocument();

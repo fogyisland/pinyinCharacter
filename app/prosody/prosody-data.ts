@@ -1,7 +1,43 @@
-import { pinyin } from 'pinyin-pro';
+import { loadPinyinPro } from '@/lib/pinyin-client';
 import { toneFromPinyin, type Tone } from '@/lib/pinyin-tone';
 import { finalOf, isPing, type DuiyunPair } from '@/lib/duiyun-rules';
 import { isRusheng } from './rusheng';
+
+/**
+ * Wire format for the 761 couplets sent to the client. Repeating six object
+ * keys 761 times costs ~40 KB before gzip; a fixed-position tuple keeps the
+ * RSC payload small while carrying exactly the same data.
+ */
+export type CompactDuiyunPair = readonly [
+  upper: string,
+  lower: string,
+  upperPinyin: string,
+  lowerPinyin: string,
+  rhyme: string,
+  book: string,
+];
+
+export function compactDuiyunPairs(pairs: readonly DuiyunPair[]): CompactDuiyunPair[] {
+  return pairs.map((pair) => [
+    pair.upper,
+    pair.lower,
+    pair.upperPinyin.join(' '),
+    pair.lowerPinyin.join(' '),
+    pair.rhyme,
+    pair.book,
+  ]);
+}
+
+export function expandDuiyunPairs(compact: readonly CompactDuiyunPair[]): DuiyunPair[] {
+  return compact.map(([upper, lower, upperPinyin, lowerPinyin, rhyme, book]) => ({
+    upper,
+    lower,
+    upperPinyin: upperPinyin ? upperPinyin.split(' ') : [],
+    lowerPinyin: lowerPinyin ? lowerPinyin.split(' ') : [],
+    rhyme,
+    book,
+  }));
+}
 
 export interface RhymeCategory {
   /** 韵部名称，如“一东” */
@@ -189,15 +225,20 @@ export function buildCharRhymeIndex(pairs: readonly DuiyunPair[]): Map<string, s
 /**
  * 拆解用户输入的诗句，逐字标注拼音、平仄、韵母及与格律定式的合律情况。
  */
-export function analyzePoemLines(
+export async function analyzePoemLines(
   input: string,
   pattern: readonly string[],
   rhymeIndex: ReadonlyMap<string, string[]>,
-): AnalyzedLine[] {
+): Promise<AnalyzedLine[]> {
   const rawLines = input
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
+
+  // pinyin-pro is ~0.89 MB. Loading it on demand (rather than at module
+  // scope) keeps it out of the /prosody first-load bundle; the loader caches
+  // the module after the first call.
+  const { pinyin } = await loadPinyinPro();
 
   return rawLines.map((raw, lineIdx) => {
     const cleanChars = Array.from(raw.replace(PUNCT_RE, ''));
@@ -382,13 +423,13 @@ export interface CoupletCheckResult {
 /**
  * 校验上下联字数、逐位平仄相反度，以及“上联仄收、下联平收”定则。
  */
-export function analyzeCouplet(
+export async function analyzeCouplet(
   upperText: string,
   lowerText: string,
   rhymeIndex: ReadonlyMap<string, string[]>,
-): CoupletCheckResult {
-  const [uLine] = analyzePoemLines(upperText || ' ', [], rhymeIndex);
-  const [lLine] = analyzePoemLines(lowerText || ' ', [], rhymeIndex);
+): Promise<CoupletCheckResult> {
+  const [uLine] = await analyzePoemLines(upperText || ' ', [], rhymeIndex);
+  const [lLine] = await analyzePoemLines(lowerText || ' ', [], rhymeIndex);
   const upper = uLine?.chars ?? [];
   const lower = lLine?.chars ?? [];
   const lengthEqual = upper.length > 0 && upper.length === lower.length;

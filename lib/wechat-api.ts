@@ -13,12 +13,7 @@
  *   - POST /cgi-bin/message/template/send        — one template message
  */
 import { getConfig } from './config';
-import {
-  classifyWechatError,
-  WechatApiError,
-  WechatTokenError,
-  type WechatTemplateData,
-} from './wechat-types';
+import { classifyWechatError, WechatApiError, type WechatTemplateData } from './wechat-types';
 
 /** The official WeChat API host. */
 export const WECHAT_API_BASE = 'https://api.weixin.qq.com';

@@ -7,7 +7,12 @@ import { Footer } from '@/components/Footer';
 import { PageContainer } from '@/components/common/PageContainer';
 import { buildMetadata } from '@/lib/seo/metadata';
 
-export const dynamic = 'force-dynamic';
+// The daily poem is chosen once per day instead of on every request. A
+// hard `force-dynamic` here forced a full SSR of the whole home page for a
+// single decorative card; with the root layout's DB reads already cached,
+// a day-long revalidate window keeps the page cheap without freezing the
+// poem forever.
+export const revalidate = 86_400;
 
 /**
  * The home page's own metadata.

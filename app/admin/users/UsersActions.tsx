@@ -75,7 +75,12 @@ export function UserActions({
   if (isSelf) return <span className="text-xs text-ink-faint">—</span>;
 
   return (
-    <div className="flex flex-wrap gap-1.5 items-center" onClick={(e) => e.stopPropagation()}>
+    <div
+      role="group"
+      aria-label="用户操作"
+      className="flex flex-wrap gap-1.5 items-center"
+      onClick={(e) => e.stopPropagation()}
+    >
       {isDisabled ? (
         <AdminButton
           variant="success"

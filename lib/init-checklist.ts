@@ -1,9 +1,9 @@
 /**
  * Init / system health checklist for the /admin/init page.
  *
- * Renders three sections — current environment, admin account, and a 12-step
+ * Renders three sections — current environment, admin account, and the full
  * checklist — so a fresh deploy can see at a glance what's configured and
- * what's still missing. Each step auto-runs a `check` function and shows
+ * what's still missing. `npm run check:env` runs the same checks from a shell. Each step auto-runs a `check` function and shows
  * ✓ (ok), ⚠ (warn, optional), ✗ (fail, required-but-missing), or
  * gray dot (pending). All checks are read-only — they never mutate the DB.
  *
@@ -315,7 +315,7 @@ export async function runInitChecks(): Promise<InitReport> {
   }
   const siteUrlIsLocalhost = !siteUrl || /localhost|127\.0\.0\.1/.test(siteUrl);
 
-  // --- Build the 12 steps ---
+  // --- Build the 14 steps ---
   const steps: CheckResult[] = [];
 
   // 1. Database connection

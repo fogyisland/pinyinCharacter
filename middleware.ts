@@ -1,110 +1,79 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Cookie-only setup gate.
+ * Edge middleware: path stamping + request hardening.
  *
- * With the 3-URL wizard in place, the *only* signal middleware has about
- * whether setup is done is the `setup_completed=1` cookie set by:
- *   1. `/api/init/mark-complete` when step 3 succeeds, OR
- *   2. The /init orchestrator when a fresh browser lands on /init after
- *      setup is already complete (breaks the redirect loop).
- *
- * Edge runtime can't import mysql2 to query app_config directly, so the
- * cookie is the sole gate. The /init page itself does a server-side check
- * via `/api/init/status` for the locked UI.
- *
- * Whitelist: /init, /init/*, /api/init/*, /mcp, /mcp/*, Next.js internals,
- * static assets. Everything else: redirect to /init if cookie not set.
+ * There is deliberately NO setup gate here. An earlier version redirected
+ * every request without `setup_completed=1` to /init. That cookie is a
+ * browser-held hint, so crawlers (and every first-time visitor) were sent a
+ * 307 to /init — a path robots.txt disallows — which made the whole public
+ * site invisible to search engines. The authoritative check already lives in
+ * `components/SetupGuard.tsx`, a server component that can query MySQL and
+ * redirects to /init when setup is genuinely incomplete. Middleware only has
+ * to hand that guard the requested pathname.
  */
+
+/** Bounded, cheap format check — edge runtime has no `node:net`. */
+function isPlausibleIp(value: string): boolean {
+  return value.length <= 45 && /^[0-9a-fA-F:.]+$/.test(value);
+}
 
 /**
- * Asset paths that must never be redirected.
+ * Resolve the peer address from headers our own infrastructure controls.
  *
- * A 307 on /font/fonts-sans.css is worse than it looks: the stylesheet is
- * render-blocking, so the browser would follow the redirect, fetch /init's
- * HTML, fail to parse it as CSS and drop the stylesheet — the page would
- * render with system fonts instead of the site's own. The same redirect
- * hides /robots.txt and the sitemaps from crawlers, and it costs an extra
- * round trip for every font file, stroke JSON and icon.
+ * `x-forwarded-for` is client-writable: a caller can prepend arbitrary
+ * values, so reading its FIRST entry (as this codebase used to do in 25+
+ * route handlers) lets anyone get a fresh rate-limit budget on every
+ * request. The reverse proxy appends the real peer as the LAST entry, and
+ * `x-real-ip` / `cf-connecting-ip` are overwritten by nginx / Cloudflare
+ * respectively. We collapse all of that into a single trusted value and
+ * overwrite the inbound header before it reaches any route handler.
  */
-const STATIC_ASSET_PREFIXES = [
-  '/_next/',
-  '/font/',
-  '/fonts/',
-  '/strokes/',
-  '/favicon',
-  '/icon',
-  '/apple-icon',
-  '/sitemap',
-] as const;
+function trustedClientIp(headers: Headers): string | null {
+  const realIp = headers.get('x-real-ip')?.trim();
+  if (realIp && isPlausibleIp(realIp)) return realIp;
 
-const STATIC_ASSET_FILES = new Set([
-  '/logo.png',
-  '/logo.svg',
-  '/logo-sm.webp',
-  '/logo-sm.png',
-  '/manifest.json',
-  '/robots.txt',
-]);
+  const cfIp = headers.get('cf-connecting-ip')?.trim();
+  if (cfIp && isPlausibleIp(cfIp)) return cfIp;
 
-/** True for asset paths the setup gate must let through untouched. */
-function isStaticAsset(pathname: string): boolean {
-  if (STATIC_ASSET_FILES.has(pathname)) return true;
-  return STATIC_ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const forwarded = headers.get('x-forwarded-for');
+  if (forwarded) {
+    const parts = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const peer = parts[parts.length - 1];
+    if (peer && isPlausibleIp(peer)) return peer;
+  }
+  return null;
 }
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-
-  // Pass the requested path down to the app.
-  //
-  // The edge runtime cannot import mysql2, so the setup gate below can only
-  // look at the `setup_completed` cookie — a browser-held *hint* that can
-  // go stale (redeploy against a fresh database: the cookie still says
-  // "done" while the new database has no tables). The root layout's
-  // SetupGuard re-checks the real state server-side, and it needs to know
-  // which path it is guarding so it can let /init render. `headers()` in a
-  // server component exposes no pathname, so the middleware hands it over
-  // here — on EVERY pass-through response, /init included.
   const requestHeaders = new Headers(req.headers);
+
+  // Required by SetupGuard: server components cannot read the pathname
+  // directly, and the guard must know whether this IS /init (which always
+  // renders) before deciding to redirect.
   requestHeaders.set('x-pathname', pathname);
-  const passThrough = () => NextResponse.next({ request: { headers: requestHeaders } });
 
-  // Always allow /init (the wizard + its 3 screens) and its API routes
-  if (pathname === '/init' || pathname.startsWith('/init/')) {
-    return passThrough();
+  // Strip client-controlled forwarding headers and replace them with the
+  // single address our proxy actually saw. Every `req.headers.get('x-forwarded-for')`
+  // in the app therefore reads a value the caller cannot choose.
+  const ip = trustedClientIp(requestHeaders);
+  if (ip) {
+    requestHeaders.set('x-forwarded-for', ip);
+  } else {
+    requestHeaders.delete('x-forwarded-for');
   }
-  if (pathname.startsWith('/api/init/')) {
-    return passThrough();
-  }
+  requestHeaders.delete('x-real-ip');
+  requestHeaders.delete('cf-connecting-ip');
 
-  // MCP clients do not carry browser cookies — they present a bearer token
-  // instead — so /mcp has to pass the cookie gate.
-  if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
-    return passThrough();
-  }
-
-  // Allow Next.js internals and static assets
-  if (isStaticAsset(pathname)) {
-    return passThrough();
-  }
-
-  // Cookie gate: trust `setup_completed=1` to mean setup is done.
-  if (req.cookies.get('setup_completed')?.value === '1') {
-    return passThrough();
-  }
-
-  // Otherwise, force the wizard.
-  const url = req.nextUrl.clone();
-  url.pathname = '/init';
-  return NextResponse.redirect(url);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {
-  // Run middleware on every route except static assets and Next internals.
-  // The asset paths are excluded here as well as in the function above so
-  // the edge runtime is not even invoked for them.
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|font/|fonts/|strokes/|logo\\.png|logo\\.svg|logo-sm\\.webp|logo-sm\\.png|manifest\\.json|robots\\.txt|sitemap).*)',
+    '/((?!_next/static|_next/image|favicon.ico|font/|fonts/|strokes/|logo\\.png|logo\\.svg|logo-sm\\.webp|logo-sm\\.png|og-default\\.png|manifest\\.json|robots\\.txt|sitemap).*)',
   ],
 };

@@ -1,5 +1,8 @@
 # 内容 seed 对账表
 
+> [!NOTE]
+> 本文档是 2026-11-03 的历史核对记录。后续已通过 [`lib/seed-registry.ts`](../lib/seed-registry.ts)、[`scripts/init-db.ts`](../scripts/init-db.ts)（含 `initClassics` / `initCharEtymology`）及后台 [`app/admin/seed/page.tsx`](../app/admin/seed/page.tsx) 落地统一清单与手动导入能力；下文保留作背景参考。
+
 > 核对日期：2026-11-03　核对方式：读代码 + 读 `DEPLOY.md`，未连库。
 > 目的：为「所有内容都是 seed ＋ 支持手动导入」建立**唯一权威清单**。
 

@@ -96,8 +96,8 @@ describe('AdminSiteUrlPage', () => {
       reason: 'unauthenticated',
       response: null,
     });
-    await expect(renderPage()).rejects.toThrow('NEXT_REDIRECT:/?auth=login');
-    expect(redirectMock).toHaveBeenCalledWith('/?auth=login');
+    await expect(renderPage()).rejects.toThrow('NEXT_REDIRECT:/login');
+    expect(redirectMock).toHaveBeenCalledWith('/login');
   });
 
   it('redirects a non-admin to the forbidden prompt', async () => {

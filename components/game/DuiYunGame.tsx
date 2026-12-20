@@ -290,7 +290,7 @@ export function DuiYunGame() {
         </button>
       </div>
     ),
-    [difficulty, nextRound, state.pool],
+    [difficulty, nextRound],
   );
 
   if (state.phase === 'loading') {

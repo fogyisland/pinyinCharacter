@@ -40,11 +40,13 @@ export interface PoemForJsonLd {
   author: string;
   dynasty: string;
   content: string[];
+  url?: string;
 }
 
 export function buildCreativeWork(p: PoemForJsonLd) {
   return {
     '@context': 'https://schema.org',
+    ...(p.url ? { '@id': p.url, url: p.url } : {}),
     '@type': 'CreativeWork',
     name: p.title,
     author: { '@type': 'Person', name: p.author || '佚名' },
@@ -53,31 +55,66 @@ export function buildCreativeWork(p: PoemForJsonLd) {
   };
 }
 
+export interface ArticleForJsonLd {
+  headline: string;
+  description?: string;
+  url: string;
+  image?: string;
+  datePublished?: string;
+  dateModified?: string;
+}
+
+export function buildArticle(a: ArticleForJsonLd) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: a.headline,
+    ...(a.description ? { description: a.description } : {}),
+    mainEntityOfPage: { '@type': 'WebPage', '@id': a.url },
+    url: a.url,
+    inLanguage: 'zh-CN',
+    author: { '@type': 'Organization', name: '字·韵' },
+    publisher: { '@type': 'Organization', name: '字·韵' },
+    ...(a.image ? { image: a.image } : {}),
+    ...(a.datePublished ? { datePublished: a.datePublished } : {}),
+    ...(a.dateModified ? { dateModified: a.dateModified } : {}),
+  };
+}
+
 export interface BookForJsonLd {
   title: string;
   author: string | null;
   era: string | null;
+  url?: string;
 }
 
 export function buildBook(b: BookForJsonLd) {
+  // `datePublished` must be an ISO 8601 date/year. The manifest stores dynasty
+  // names ("东汉", "战国", "明清"), which are not dates and make the whole
+  // Book entity invalid. Keep them as temporalCoverage instead.
+  const isoDate = b.era && /^\d{4}(-\d{2}-\d{2})?$/.test(b.era) ? b.era : null;
   return {
     '@context': 'https://schema.org',
+    ...(b.url ? { '@id': b.url, url: b.url } : {}),
     '@type': 'Book',
     name: b.title,
     author: { '@type': 'Person', name: b.author || '佚名' },
     inLanguage: 'zh-CN',
-    ...(b.era ? { datePublished: b.era } : {}),
+    ...(isoDate ? { datePublished: isoDate } : {}),
+    ...(!isoDate && b.era ? { temporalCoverage: b.era } : {}),
   };
 }
 
 export interface TermForJsonLd {
   char: string;
   meaning: string | null;
+  url?: string;
 }
 
 export function buildDefinedTerm(t: TermForJsonLd) {
   return {
     '@context': 'https://schema.org',
+    ...(t.url ? { '@id': t.url, url: t.url } : {}),
     '@type': 'DefinedTerm',
     name: t.char,
     ...(t.meaning ? { description: t.meaning } : {}),
@@ -104,6 +141,7 @@ export async function buildOrganization() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': `${base}/#organization`,
     name: SITE_NAME,
     url: base,
     logo: `${base}/logo.png`,
@@ -120,8 +158,10 @@ export async function buildWebSite(searchTargetTemplate?: string) {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': `${base}/#website`,
     name: SITE_NAME,
     url: base,
+    publisher: { '@id': `${base}/#organization` },
     potentialAction: {
       '@type': 'SearchAction',
       target: {

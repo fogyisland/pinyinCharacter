@@ -434,10 +434,13 @@ describe('public/font/fonts-manifest.json', () => {
     // — the sans ext tier and both tiers of the other two families — is
     // fetched without blocking the first paint.
     expect(layout).toMatch(/href=\{fontCss\.sans\}[^>]*\/>/);
-    for (const key of ['sansExt', 'wenkai', 'wenkaiExt', 'serif', 'serifExt']) {
-      expect(layout).toMatch(
-        new RegExp(`href=\{fontCss\.${key}\}[^>]*media="print"`),
-      );
+    for (const key of ['wenkai', 'serif']) {
+      expect(layout).toMatch(new RegExp(`href=\{fontCss\.${key}\}[^>]*media="print"`));
+    }
+    // The three ext tiers are injected after load during idle, not linked.
+    const loaderCall = /buildFontExtLoader\(\[([^\]]+)\]\)/.exec(layout)?.[1] ?? '';
+    for (const key of ['sansExt', 'wenkaiExt', 'serifExt']) {
+      expect(loaderCall).toContain(`fontCss.${key}`);
     }
     expect(manifest.files.sans).toContain('fonts-sans-hot.css');
     expect(manifest.files.sansExt).toContain('fonts-sans-ext.css');

@@ -14,7 +14,7 @@ import { DictationTabs } from '@/components/dictation/DictationTabs';
  */
 export function DictationClient() {
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12 print:p-0 [&_button]:min-h-11 [&_button]:cursor-pointer [&_button:disabled]:cursor-default">
+    <main id="main" className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12 print:p-0 [&_button]:min-h-11 [&_button]:cursor-pointer [&_button:disabled]:cursor-default">
       <div className="worksheet-no-print mb-6 sm:mb-8">
         <h1 className="font-kai text-4xl font-semibold tracking-wide sm:text-5xl">听写练习</h1>
         <p className="mt-3 max-w-prose leading-7 text-ink-soft">

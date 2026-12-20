@@ -84,14 +84,19 @@ export function ManualGrantDrawer() {
         手动开通
       </AdminButton>
       {open && (
-        <div className="fixed inset-0 z-30 bg-ink/40" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-30">
+          <button
+            type="button"
+            aria-label="关闭手动开通面板"
+            className="absolute inset-0 bg-ink/40"
+            onClick={() => setOpen(false)}
+          />
           <form
             onSubmit={onGrant}
             role="dialog"
             aria-modal="true"
             aria-labelledby="manual-grant-title"
             className="absolute right-0 top-0 h-full w-80 bg-paper-soft p-5 shadow-paper-lg overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-5">
               <h2 id="manual-grant-title" className="font-kai text-lg text-ink">

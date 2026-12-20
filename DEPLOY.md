@@ -17,11 +17,22 @@
 ```bash
 # 1. 在**开发机**生成部署包 (排除 node_modules / .next / .git / .env / Up/ 等)
 python scripts/copy-to-up.py
-# 输出 ./Up/ 目录,约 387 MB / 10k 文件
+# 输出 ./Up/ 目录,约 183 MB / 25k 文件
 # (旧版 Up.zip 已废弃;如需 zip 可在 Up/ 目录上自行 zip -r)
 
-# 2. 上传 Up/ 到服务器
-rsync -avz --progress Up/ user@server:/opt/pinyin-character/
+# 2. 上传 Up/ 到服务器 —— 必须用 --delete
+rsync -avz --delete --progress --exclude='.env' Up/ user@server:/opt/pinyin-character/
+#    ⚠️ 不要省略 --delete。rsync 默认只覆盖、不删除服务器上「新包里已没有」
+#    的文件。旧部署里 app/api/audio/active/route.ts 这类已删除的路由会留下，
+#    在下次 build 时报 "getActivePlaylist is not exported"，而本地仓库是干净的。
+#    如果之前一直没用 --delete，先在服务器手动删一次残留文件再 rsync。
+#
+#    ⚠️ 同样不要省略 --exclude='.env'。Up/ 包里没有 .env（打包脚本刻意排除），
+#    而裸的 --delete 会把服务器上「包里没有」的 .env 一并删掉 —— 删掉的正是
+#    数据库密码和 JWT_SECRET。下一次重启时 DATABASE_URL 消失，SetupGuard 读到
+#    「未初始化」，整站 307 跳回 /init 向导，看起来就像“更新一次代码就把系统
+#    打回出厂”。已初始化的服务器只要 .env 还在，更新多少次代码都不会重新进 /init
+#    （是否初始化的唯一判断依据是数据库里的 setup.completed 标志，与文件无关）。
 
 # 3. 在服务器装依赖
 cd /opt/pinyin-character
@@ -42,6 +53,7 @@ nano .env    # 至少改 DATABASE_URL / JWT_SECRET / COOKIE_SECURE
 npm run build:clean
 HOST=127.0.0.1 npm start    # 只 listen 在 127.0.0.1,反代访问
 ```
+
 
 **首次启动**访问 `http://your-server/` 会被中间件重定向到 `/init`,按向导三步走:
 
@@ -304,8 +316,8 @@ mysqldump -uroot -p pinyin > backup-$(date +%F).sql
 git pull origin main
 
 # 3. 重新打包部署
-#    开发机: python scripts/copy-to-up.py 然后 rsync Up/ 到服务器
-#    或者:   直接覆盖服务器上 Up/ 目录的对应文件(单仓部署,git pull 后 up-to-date)
+#    开发机: python scripts/copy-to-up.py 然后 rsync --delete Up/ 到服务器
+#    或者:   单仓部署用 git pull 自然删除已移除的文件(不要用「只覆盖不删除」的拷贝)
 
 # 4. 装新依赖 + 重新构建
 npm ci --omit=dev --legacy-peer-deps
@@ -316,6 +328,12 @@ npm run build:clean
 #    `build:clean` 先删 `.next/cache` 再构建 —— 服务器上不会跑第二次构建,
 #    增量缓存没有价值,只会白占磁盘(实测本机 `.next/cache` 达 718 MB,
 #    而 `.next` 总共 847 MB)。产物完全一致。
+#
+#    小内存机器改用 `npm run build:lowmem`:单进程线性构建,关掉 webpack
+#    worker、静态生成只留 1 个 CPU、V8 堆上限 1024 MB(可用 BUILD_HEAP_MB
+#    调整)。实测约 3 分钟、峰值内存约 3.3 GB,而默认并行构建峰值约 4.1 GB。
+#    若内存低于 3 GB,仍需先加 swap 或加大实例 —— Next 静态生成会读入大量
+#    data/ JSON,这部分是原生内存,不受 V8 堆上限约束。
 
 # 5. 重启 (假设用 pm2 / systemd)
 pm2 restart pinyin
@@ -336,7 +354,24 @@ npm run db:migrate
 #    先看缺口再补:
 npm run seed:run -- --dry-run
 npm run seed:run
+
+# 8. 跑完 /admin/init 的全部环境检查 (无需浏览器):
+#    退出码 0 = 所有必填项通过; 1 = 有必填项失败. --json 供 CI 使用.
+npm run check:env
 ```
+
+### 7.0 后续升级 = 拷贝 + 两条命令
+
+`Up/` 包本身就靠 `scripts/copy-to-up.py` 拷贝生成。新增迁移或种子也从模板拷贝：
+
+```bash
+npm run scaffold:migration -- add-example-column   # → scripts/migrations/YYYY-MM-DD-add-example-column.sql
+npm run scaffold:seed -- example                   # → data/seeds/example.json
+```
+
+模板在 `scripts/templates/`，生成文件已带幂等保护；详细登记步骤见 `scripts/templates/README.md`。
+服务器解包后执行 `npm run db:migrate` + `npm run seed:run` 即可完成升级——**复制代码不会自动升级数据库**。
+若拷贝了新的 `data/content/`，再跑一次 `npm run rare:index`，MCP 的罕见字工具才能看到新字。
 
 ### 7.1 后台一键补齐(不用登录服务器)
 

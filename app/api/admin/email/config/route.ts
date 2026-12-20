@@ -33,7 +33,8 @@ export async function POST(req: NextRequest) {
     try {
       await setConfigBatch(updates, auth.user.id);
     } catch (err) {
-      return badRequest('validation', (err as Error).message);
+      console.error('[admin email config] validation failed:', err);
+      return badRequest('validation', '配置不合法，请检查后重试');
     }
     // Config values changed — invalidate cached nodemailer transporter so
     // the next sendEmail() picks up the new credentials.

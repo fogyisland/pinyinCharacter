@@ -12,6 +12,7 @@ out/
 /build/
 dist/
 tsconfig.tsbuildinfo
+tsconfig.build.tsbuildinfo
 
 # env
 .env
@@ -20,6 +21,7 @@ tsconfig.tsbuildinfo
 
 # runtime data
 data/runtime/
+data/.cache/
 *.log
 .DS_Store
 

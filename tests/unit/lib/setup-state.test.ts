@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+const getConfigMock = vi.fn();
+vi.mock('@/lib/config', () => ({
+  getConfig: (...args: unknown[]) => getConfigMock(...args),
+  clearConfigCache: vi.fn(),
+}));
+
 const queryMock = vi.fn();
 vi.mock('@/lib/db', () => ({
   getPool: () => ({ query: queryMock }),
@@ -8,6 +14,7 @@ vi.mock('@/lib/db', () => ({
 import { getSetupState, isSetupComplete, isMissingTableError } from '@/lib/setup';
 
 beforeEach(() => {
+  getConfigMock.mockReset();
   queryMock.mockReset();
   process.env.DATABASE_URL = 'mysql://test:test@localhost:3306/test';
 });
@@ -19,87 +26,51 @@ beforeEach(() => {
  * never ran" and "the database is unreachable" into the same `false`, and
  * a gate that redirects on `false` would bounce every visitor into the
  * wizard whenever the database blinks. `getSetupState()` keeps the three
- * cases apart.
+ * cases apart. It now reads through the cached `getConfig()` helper instead
+ * of issuing its own query on every render.
  */
 describe('getSetupState', () => {
   it('is "incomplete" when DATABASE_URL is not set (the install was never configured)', async () => {
     delete process.env.DATABASE_URL;
     expect(await getSetupState()).toBe('incomplete');
-    expect(queryMock).not.toHaveBeenCalled();
+    expect(getConfigMock).not.toHaveBeenCalled();
   });
 
   it('is "complete" when setup.completed = "true"', async () => {
-    queryMock.mockResolvedValueOnce([[{ value: 'true' }]]);
+    getConfigMock.mockResolvedValueOnce('true');
     expect(await getSetupState()).toBe('complete');
-    expect(queryMock).toHaveBeenCalledWith(
-      expect.stringContaining("`key` = 'setup.completed'"),
-    );
+    expect(getConfigMock).toHaveBeenCalledWith('setup.completed');
   });
 
   it('is "incomplete" when the setup.completed row is missing', async () => {
-    queryMock.mockResolvedValueOnce([[]]);
+    getConfigMock.mockResolvedValueOnce(null);
     expect(await getSetupState()).toBe('incomplete');
   });
 
   it('is "incomplete" when setup.completed is set to anything but "true"', async () => {
-    queryMock.mockResolvedValueOnce([[{ value: 'false' }]]);
+    getConfigMock.mockResolvedValueOnce('false');
+    expect(await getSetupState()).toBe('incomplete');
+  });
+
+  it('is "incomplete" when app_config does not exist yet (getConfig resolves null)', async () => {
+    // A missing table is a normal first-run state; lib/config translates it
+    // into "no value" rather than throwing.
+    getConfigMock.mockResolvedValueOnce(null);
     expect(await getSetupState()).toBe('incomplete');
   });
 
   it('is "unknown" when the database cannot be reached (never "incomplete")', async () => {
-    queryMock.mockRejectedValueOnce(new Error('pool gone'));
+    getConfigMock.mockRejectedValueOnce(new Error('pool gone'));
     expect(await getSetupState()).toBe('unknown');
   });
 
-  it('is "incomplete" when the app_config table does not exist yet', async () => {
-    // The empty-database first-run state. MySQL reports a missing table
-    // (or a missing schema) as ER_NO_SUCH_TABLE / errno 1146.
-    const missing = Object.assign(new Error("Table 'app_config' doesn't exist"), {
-      code: 'ER_NO_SUCH_TABLE',
-      errno: 1146,
-      sqlState: '42S02',
-    });
-    queryMock.mockRejectedValueOnce(missing);
-
-    expect(await getSetupState()).toBe('incomplete');
-  });
-
-  it('is "incomplete" for a missing table identified only by errno', async () => {
-    // A driver that populates errno but not code must still be recognised.
-    const missing = Object.assign(new Error("Table 'app_config' doesn't exist"), {
-      errno: 1146,
-    });
-    queryMock.mockRejectedValueOnce(missing);
-
-    expect(await getSetupState()).toBe('incomplete');
-  });
-
-  it('is "incomplete" for a missing table identified only by sqlState', async () => {
-    const missing = Object.assign(new Error("Table 'app_config' doesn't exist"), {
-      sqlState: '42S02',
-    });
-    queryMock.mockRejectedValueOnce(missing);
-
-    expect(await getSetupState()).toBe('incomplete');
-  });
-
   it('is "unknown" for a refused connection, not a missing table', async () => {
-    const refused = Object.assign(new Error('Access denied'), {
-      code: 'ER_ACCESS_DENIED_ERROR',
-      errno: 1045,
-      sqlState: '28000',
-    });
-    queryMock.mockRejectedValueOnce(refused);
-
+    getConfigMock.mockRejectedValueOnce(new Error('Access denied'));
     expect(await getSetupState()).toBe('unknown');
   });
 
   it('is "unknown" for a timeout, not a missing table', async () => {
-    const timedOut = Object.assign(new Error('ETIMEDOUT'), {
-      code: 'ETIMEDOUT',
-    });
-    queryMock.mockRejectedValueOnce(timedOut);
-
+    getConfigMock.mockRejectedValueOnce(new Error('ETIMEDOUT'));
     expect(await getSetupState()).toBe('unknown');
   });
 });
@@ -123,17 +94,17 @@ describe('isMissingTableError', () => {
 
 describe('isSetupComplete', () => {
   it('is true only for the "complete" state', async () => {
-    queryMock.mockResolvedValueOnce([[{ value: 'true' }]]);
+    getConfigMock.mockResolvedValueOnce('true');
     expect(await isSetupComplete()).toBe(true);
   });
 
   it('is false for "incomplete"', async () => {
-    queryMock.mockResolvedValueOnce([[]]);
+    getConfigMock.mockResolvedValueOnce(null);
     expect(await isSetupComplete()).toBe(false);
   });
 
   it('is false for "unknown" (unchanged defensive behaviour)', async () => {
-    queryMock.mockRejectedValueOnce(new Error('pool gone'));
+    getConfigMock.mockRejectedValueOnce(new Error('pool gone'));
     expect(await isSetupComplete()).toBe(false);
   });
 

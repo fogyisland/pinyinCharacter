@@ -8,6 +8,8 @@ import { PageContainer } from '@/components/common/PageContainer';
 import { renderMarkdown } from '@/lib/markdown';
 import { GITHUB_REPO_URL } from '@/lib/design';
 import { buildMetadata } from '@/lib/seo/metadata';
+import { buildArticle, serializeJsonLd } from '@/lib/seo/jsonld';
+import { getRuntimeSiteUrl } from '@/lib/seo/config';
 import { filterUserReadme } from './filter';
 
 export const dynamic = 'force-dynamic';
@@ -31,11 +33,21 @@ function readReadme(): string {
   return '# 使用指南\n\n未找到 README.md。请在 GitHub 查看完整文档。';
 }
 
-export default function GuidePage() {
+export default async function GuidePage() {
   const md = filterUserReadme(readReadme());
   const html = renderMarkdown(md);
+  const base = await getRuntimeSiteUrl();
+  const articleJsonLd = serializeJsonLd(
+    buildArticle({
+      headline: '使用指南 · 字·韵',
+      description: '字·韵 完整使用说明，基于项目 README 自动生成。',
+      url: `${base}/guide`,
+      image: `${base}/og-default.png`,
+    }),
+  );
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: articleJsonLd }} />
       <Suspense>
         <Header />
       </Suspense>

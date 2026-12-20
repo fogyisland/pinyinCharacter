@@ -122,8 +122,26 @@ export function encodeWav(samples: Float32Array, sampleRate = TARGET_RATE): Uint
   return new Uint8Array(buffer);
 }
 
+/** AudioWorklet processor source that streams mono PCM frames to the main thread. */
+const WORKLET_PROCESSOR_NAME = 'pcm-capture-processor';
+const WORKLET_CODE = `
+class PcmCaptureProcessor extends AudioWorkletProcessor {
+  process(inputs) {
+    const input = inputs[0];
+    if (input && input[0] && input[0].length > 0) {
+      this.port.postMessage(new Float32Array(input[0]));
+    }
+    return true;
+  }
+}
+registerProcessor('${WORKLET_PROCESSOR_NAME}', PcmCaptureProcessor);
+`;
+
 /**
  * Record once and return the WAV.
+ *
+ * Uses `AudioWorkletNode` when available (off the main thread, modern Web
+ * Audio API) and falls back to `ScriptProcessorNode` for older browsers.
  *
  * @param timeoutMs how long to listen for the word. Default 3 seconds: a
  *        two-syllable word takes about one, and a longer window only picks
@@ -149,28 +167,50 @@ export async function recordOnce(timeoutMs = 3000): Promise<RecordResult> {
   }
 
   const context = new Ctor();
+  let workletUrl: string | null = null;
   try {
     await context.resume();
     const source = context.createMediaStreamSource(stream);
-    // 1 channel: Azure's short-audio endpoint takes mono, and a stereo
-    // recording would be interleaved wrongly if it were treated as mono.
-    const processor = context.createScriptProcessor(4096, 1, 1);
     const chunks: Float32Array[] = [];
-    processor.onaudioprocess = (event) => {
-      chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
-    };
-    // A ScriptProcessor only runs while it is connected to the destination;
-    // a zero-gain node keeps it running without echoing the microphone.
+    // Keep the graph connected to the destination through a zero-gain node
+    // so capture runs without echoing the microphone back to the speakers.
     const silence = context.createGain();
     silence.gain.value = 0;
-    source.connect(processor);
-    processor.connect(silence);
+
+    let captureNode: AudioNode;
+    if (
+      typeof AudioWorkletNode !== 'undefined' &&
+      context.audioWorklet &&
+      typeof context.audioWorklet.addModule === 'function'
+    ) {
+      workletUrl = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
+      await context.audioWorklet.addModule(workletUrl);
+      const workletNode = new AudioWorkletNode(context, WORKLET_PROCESSOR_NAME, {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+      });
+      workletNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+        if (event.data && event.data.length > 0) chunks.push(event.data);
+      };
+      captureNode = workletNode;
+    } else {
+      // Fallback for older browsers without AudioWorklet support.
+      const processor = context.createScriptProcessor(4096, 1, 1);
+      processor.onaudioprocess = (event) => {
+        chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+      };
+      captureNode = processor;
+    }
+
+    source.connect(captureNode);
+    captureNode.connect(silence);
     silence.connect(context.destination);
 
     await new Promise<void>((resolve) => setTimeout(resolve, timeoutMs));
 
     source.disconnect();
-    processor.disconnect();
+    captureNode.disconnect();
     silence.disconnect();
 
     const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -191,6 +231,7 @@ export async function recordOnce(timeoutMs = 3000): Promise<RecordResult> {
     console.error('[pronunciation] recording failed', error);
     return { ok: false, reason: 'unsupported' };
   } finally {
+    if (workletUrl) URL.revokeObjectURL(workletUrl);
     // The microphone light must go off, and the graph must be released.
     for (const track of stream.getTracks()) track.stop();
     await context.close().catch(() => undefined);

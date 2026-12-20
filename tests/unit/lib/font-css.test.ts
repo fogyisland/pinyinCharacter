@@ -11,6 +11,7 @@ import { join } from 'node:path';
 
 import manifest from '@/public/font/fonts-manifest.json';
 import { getFontCssLinks } from '@/lib/font-css';
+import { buildFontExtLoader } from '@/lib/font-css-flip';
 
 describe('getFontCssLinks', () => {
   it('gives every family a stylesheet that exists on disk', () => {
@@ -65,60 +66,27 @@ describe('getFontCssLinks', () => {
       'utf8',
     );
 
-    // The hot tier blocks — it draws every glyph of every page.
+    // The body hot tier is the ONLY render-blocking stylesheet.
     expect(layout).toMatch(/<link\s+rel="stylesheet"\s+href=\{fontCss\.sans\}\s*\/>/);
 
-    // The ext tier does not: it carries media="print", and the inline
-    // script promotes it once it arrives.
-    expect(extLinkTag(layout, 'sansExt')).toContain('media="print"');
+    // The 1.93 MiB ext tiers are injected during idle after `load`, rather
+    // than linked in <head>: a print link still downloads and parses during
+    // the critical path, which is exactly what we are avoiding here.
+    expect(layout).toContain('buildFontExtLoader');
+    expect(buildFontExtLoader(['/a.css'])).toContain('requestIdleCallback');
     expect(layout).toContain('ASYNC_STYLESHEET_FLIP');
   });
 
   it('loads the ext tier of every family, not just the body typeface', () => {
-    // The brand and serif faces are split the same way as the body
-    // typeface. If their ext tiers are not linked, the brand mark and
-    // the section titles fall back to the system font for every character
-    // outside their hot tier — and nothing else would notice.
     const layout = readFileSync(
       join(process.cwd(), 'app', 'layout.tsx'),
       'utf8',
     );
+    const loaderCall = /buildFontExtLoader\(\[([^\]]+)\]\)/.exec(layout)?.[1] ?? '';
     for (const key of ['sansExt', 'wenkaiExt', 'serifExt']) {
-      expect(extLinkTag(layout, key), `${key} is not linked in app/layout.tsx`).toContain(
-        'media="print"',
+      expect(loaderCall, `${key} is not in the deferred font loader`).toContain(
+        `fontCss.${key}`,
       );
     }
   });
 });
-
-/**
- * The `<link>` tag of an async stylesheet, from its `href` to its close.
- *
- * ⚠️ The window must END AT THE TAG, not at a fixed number of characters.
- * A 200-character window from the `sansExt` href reaches past the end of
- * that tag and into the NEXT one (`wenkai`), which also carries
- * `media="print"` — so removing the attribute from `sansExt` (or from
- * `wenkaiExt`) left the assertion green. Only the LAST ext link was
- * actually guarded, because nothing follows it.
- *
- * ⇒ The tag is closed at its own `/>`, and the assertion looks at that
- * tag alone.
- *
- * @param layout the markup of `app/layout.tsx`
- * @param key the `fontCss` key of the stylesheet (`sansExt`, `wenkaiExt`, …)
- * @returns the tag's text, from `<link` to `/>`
- */
-function extLinkTag(layout: string, key: string): string {
-  const href = `href={fontCss.${key}}`;
-  const hrefIndex = layout.indexOf(href);
-  expect(hrefIndex, `${key} is not linked in app/layout.tsx`).toBeGreaterThan(-1);
-
-  // The tag opens before the href and closes after it.
-  const openIndex = layout.lastIndexOf('<link', hrefIndex);
-  expect(openIndex, `the ${key} link has no opening tag`).toBeGreaterThan(-1);
-
-  const closeIndex = layout.indexOf('/>', hrefIndex);
-  expect(closeIndex, `the ${key} link is not closed`).toBeGreaterThan(-1);
-
-  return layout.slice(openIndex, closeIndex + 2);
-}

@@ -3,7 +3,7 @@ import { withErrorHandling, badRequest } from '@/lib/api-handler';
 import { isSetupRouteEnabled } from '@/lib/setup';
 
 /**
- * /init phase 1: create the 25-table base schema. Idempotent — re-runs are no-ops.
+ * /init phase 1: create the base tables (base DDL only). Idempotent — re-runs are no-ops.
  */
 export async function POST() {
   return withErrorHandling(async () => {

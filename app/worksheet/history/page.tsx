@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
@@ -10,10 +11,13 @@ import { Footer } from '@/components/Footer';
 import { PageContainer, SectionTitle } from '@/components/common/PageContainer';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function WorksheetHistoryPage() {
   const user = await getCurrentUser();
-  if (!user) redirect('/?auth=login&next=/worksheet/history');
+  if (!user) redirect('/login?next=%2Fworksheet%2Fhistory');
   const worksheets = await listUserWorksheetListItems(user.id);
   const hasMulti = await hasFeature(user.id, 'multi_worksheet_print');
   return (

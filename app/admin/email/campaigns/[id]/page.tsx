@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { RowDataPacket } from 'mysql2';
 import { getCampaign } from '@/lib/email-campaigns';
+import { sanitizeCampaignHtml } from '@/lib/campaign-html';
 import { getPool } from '@/lib/db';
 import { CampaignActions } from '@/components/admin/CampaignActions';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -84,7 +85,7 @@ export default async function CampaignDetailPage({ params }: Props) {
       <Panel title="正文 (HTML 预览)" className="mb-4">
         <div
           className="prose prose-sm max-w-none border border-ink/10 rounded bg-paper-soft p-3"
-          dangerouslySetInnerHTML={{ __html: c.html_body }}
+          dangerouslySetInnerHTML={{ __html: sanitizeCampaignHtml(c.html_body) }}
         />
       </Panel>
 

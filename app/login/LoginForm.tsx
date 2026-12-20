@@ -47,17 +47,19 @@ export function LoginForm() {
       <h1 className="font-serif text-2xl text-ink text-center mb-6">登录</h1>
       <form onSubmit={submit} className="space-y-3">
         <input
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
-          placeholder="用户名"
+          aria-label="用户名"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+          placeholder="用户名…"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoComplete="username"
           disabled={busy}
         />
         <input
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          aria-label="密码"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           type="password"
-          placeholder="密码"
+          placeholder="密码…"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
@@ -65,7 +67,7 @@ export function LoginForm() {
         />
         {error && <p className="text-sm text-seal">{error}</p>}
         <button type="submit" disabled={busy} className="w-full btn-seal disabled:opacity-50">
-          {busy ? '...' : '登录'}
+          {busy ? '登录中…' : '登录'}
         </button>
       </form>
       <div className="flex justify-between text-xs text-ink-faint mt-4">

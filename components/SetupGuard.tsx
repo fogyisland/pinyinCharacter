@@ -6,18 +6,13 @@ import { getSetupState } from '@/lib/setup';
 /**
  * Server-component gate for "has this install been initialized yet?".
  *
- * Sits inside the root layout, next to ActivationGuard. The middleware
- * cannot do this check: it runs on the edge runtime, where mysql2 is not
- * available, so it can only look at the `setup_completed` cookie. That
- * cookie is a browser-held hint and it goes stale — after a redeploy
- * against a fresh database the browser still says "setup is done" while
- * the new database has no tables at all. The symptom is exactly what we
- * saw in production: every DB-backed endpoint answered 500 and the
- * wizard was never reached, because the stale cookie waved the request
- * through.
+ * Sits inside the root layout, next to ActivationGuard, and is the ONLY
+ * setup gate. Middleware used to redirect every cookieless request to /init;
+ * that sent crawlers and first-time visitors to a robots-disallowed page and
+ * made the public site unindexable. Edge middleware cannot run mysql2, so a
+ * cookie was never an authoritative signal anyway.
  *
- * This guard re-asks the server. `getSetupState()` is the authoritative
- * answer:
+ * `getSetupState()` is the authoritative answer:
  *
  *   'complete'   → render normally
  *   'incomplete' → redirect to /init (the wizard's orchestrator decides

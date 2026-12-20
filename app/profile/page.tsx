@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -16,6 +17,9 @@ import { ChangePasswordCard } from '@/components/profile/ChangePasswordCard';
 import { hasFeature } from '@/lib/membership';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function ProfilePage() {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;

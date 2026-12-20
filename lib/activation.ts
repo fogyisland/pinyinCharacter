@@ -37,13 +37,17 @@ interface ActivationRow extends RowDataPacket {
   installation_data: unknown;
 }
 
-/**
- * Read the singleton activation row. Returns null if the table is missing
- * (pre-init) or if DB is unreachable — callers must treat null as
- * "no opinion" and let other guards (middleware /init redirect) handle it.
- */
-export async function getActivationStatus(): Promise<ActivationStatus | null> {
-  if (!process.env.DATABASE_URL) return null;
+const ACTIVATION_TTL_MS = 30_000;
+
+let cachedStatus: { at: number; value: ActivationStatus | null } | null = null;
+let inflightStatus: Promise<ActivationStatus | null> | null = null;
+
+/** Drop the cached status after any write. */
+export function invalidateActivationCache(): void {
+  cachedStatus = null;
+}
+
+async function loadActivationStatus(): Promise<ActivationStatus | null> {
   try {
     const pool = getPool();
     const [rows] = await pool.query<ActivationRow[]>(
@@ -67,8 +71,40 @@ export async function getActivationStatus(): Promise<ActivationStatus | null> {
       cloudEndpoint: r.cloud_endpoint,
       installationData: r.installation_data,
     };
-  } catch {
+  } catch (error) {
+    // "No opinion" is the correct failure mode — a broken DB must not lock
+    // everyone out — but it must not be silent either.
+    console.warn(
+      '[activation] could not read the activation row:',
+      error instanceof Error ? error.message : String(error),
+    );
     return null;
+  }
+}
+
+/**
+ * Read the singleton activation row. Returns null if the table is missing
+ * (pre-init) or if DB is unreachable — callers must treat null as "no opinion".
+ *
+ * The root layout reads this on EVERY page render via ActivationGuard. A 30s
+ * TTL plus in-flight collapsing removes that DB round-trip from the critical
+ * path; writes explicitly invalidate the cache.
+ */
+export async function getActivationStatus(): Promise<ActivationStatus | null> {
+  if (!process.env.DATABASE_URL) return null;
+  if (cachedStatus && Date.now() - cachedStatus.at < ACTIVATION_TTL_MS) {
+    return cachedStatus.value;
+  }
+  if (inflightStatus) return inflightStatus;
+
+  const load = loadActivationStatus();
+  inflightStatus = load;
+  try {
+    const value = await load;
+    cachedStatus = { at: Date.now(), value };
+    return value;
+  } finally {
+    if (inflightStatus === load) inflightStatus = null;
   }
 }
 
@@ -99,6 +135,7 @@ export async function clearLock(): Promise<void> {
     `UPDATE activate SET \`lock\` = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [ACTIVATION_ROW_ID],
   );
+  invalidateActivationCache();
 }
 
 /**
@@ -111,6 +148,7 @@ export async function setLock(locked: boolean, actorUserId: number | null = null
     `UPDATE activate SET \`lock\` = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [locked ? 1 : 0, ACTIVATION_ROW_ID],
   );
+  invalidateActivationCache();
   // Best-effort audit (no throw — caller decides what to do on audit failure)
   try {
     const { writeAudit } = await import('./audit');
@@ -119,7 +157,10 @@ export async function setLock(locked: boolean, actorUserId: number | null = null
       event: locked ? 'activation_lock' : 'activation_unlock',
       metadata: { source: 'cloud_or_admin' },
     });
-  } catch {
-    /* ignore — audit module may not be loaded in some contexts */
+  } catch (error) {
+    console.warn(
+      '[activation] could not write the audit row:',
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }

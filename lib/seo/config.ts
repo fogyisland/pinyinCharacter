@@ -127,7 +127,10 @@ export function getSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
   return normalizeSiteUrl(raw);
 }
 
-export async function getRuntimeSiteUrl(env: NodeJS.ProcessEnv = process.env): Promise<string> {
+export async function getRuntimeSiteUrl(
+  env: NodeJS.ProcessEnv = process.env,
+  options: { requireConfigured?: boolean } = {},
+): Promise<string> {
   // Try reading from app_config first (admin UI override). Wrap in try/catch
   // because this is called during `next build` prerender (e.g. /robots.txt,
   // /sitemap.xml) when DATABASE_URL is not yet set — the pool init throws,
@@ -136,14 +139,21 @@ export async function getRuntimeSiteUrl(env: NodeJS.ProcessEnv = process.env): P
   // is set and the override works as designed.
   let override: string | null = null;
   try {
-    override = await getConfig('site.url');
+    // During `next build` prerender there is no database to read (fresh
+    // deploys have no .env; a dev machine's .env is irrelevant to the
+    // build output) — skip the attempt entirely instead of letting the
+    // pool spin up and fail once per prerendered sitemap/robots/page.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      override = await getConfig('site.url');
+    }
   } catch (error) {
     override = null;
-    // The build-time case (no DATABASE_URL yet) is expected and needs no
-    // noise; a failure at RUNTIME is not, and it would otherwise be a
-    // silent fallback to localhost — the operator would never learn that
+    // The build-time case (no DATABASE_URL yet, or a dev .env whose
+    // credentials are irrelevant to the build artifacts) is expected and
+    // needs no noise; a failure at RUNTIME is not, and it would otherwise be
+    // a silent fallback to localhost — the operator would never learn that
     // the site has been emitting placeholder URLs.
-    if (process.env.DATABASE_URL) {
+    if (process.env.DATABASE_URL && process.env.NEXT_PHASE !== 'phase-production-build') {
       console.error(
         '[seo] the site.url override could not be read — falling back to the environment:',
         error,
@@ -161,6 +171,20 @@ export async function getRuntimeSiteUrl(env: NodeJS.ProcessEnv = process.env): P
   // missing in production, which is the right "fail-loud" channel.
   if (env.NEXT_PUBLIC_SITE_URL) {
     return normalizeSiteUrl(env.NEXT_PUBLIC_SITE_URL);
+  }
+  // Sitemap and robots must never publish localhost URLs: those get submitted
+  // to Search Console and cause lasting domain confusion. Fail loudly for
+  // those callers, but let the build-time prerender use the fallback so a
+  // fresh install (configured later through /init) can still be built.
+  if (
+    options.requireConfigured &&
+    isProd(env) &&
+    env.NEXT_PHASE !== 'phase-production-build'
+  ) {
+    throw new Error(
+      'Sitemap/robots requested without a configured site URL. Set NEXT_PUBLIC_SITE_URL ' +
+        'or the site.url value in the admin Settings → Site URL page.',
+    );
   }
   return normalizeSiteUrl(FALLBACK);
 }
@@ -204,14 +228,18 @@ export interface ResolvedSiteUrl {
 export async function resolveSiteUrl(): Promise<ResolvedSiteUrl> {
   let override: string | null = null;
   try {
-    override = await getConfig('site.url');
+    // Same build-time short-circuit as getRuntimeSiteUrl(): the prerender
+    // of admin-independent pages must not touch the database at all.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      override = await getConfig('site.url');
+    }
   } catch (error) {
     // A database blip must not take the admin screen down with it. It is
     // still logged when a database is configured at all, because "the
     // admin screen shows 'unset' while the site is serving URLs" is a
     // state the operator needs to know about.
     override = null;
-    if (process.env.DATABASE_URL) {
+    if (process.env.DATABASE_URL && process.env.NEXT_PHASE !== 'phase-production-build') {
       console.error('[seo] the site.url override could not be read:', error);
     }
   }

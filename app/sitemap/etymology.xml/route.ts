@@ -23,7 +23,7 @@ function generateSitemapXml(
 
 export async function GET() {
   const pool = getPool();
-  const baseUrl = await getRuntimeSiteUrl();
+  const baseUrl = await getRuntimeSiteUrl(process.env, { requireConfigured: true });
   const [rows] = await pool.query<CharRow[]>(
     `SELECT c.\`char\` FROM chars c
        INNER JOIN char_etymology e ON c.\`char\` = e.\`char\`

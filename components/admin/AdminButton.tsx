@@ -5,21 +5,32 @@ export type ButtonVariant = 'primary' | 'secondary' | 'success' | 'danger' | 'gh
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: 'bg-seal text-paper-soft border border-transparent hover:bg-seal/90',
-  secondary: 'bg-paper-soft text-ink border border-ink/20 hover:bg-paper-deep',
+  // Console button hierarchy. `primary` is the one filled brand-blue
+  // action per screen; `secondary` is a white card-style button with a
+  // hairline; `success`/`danger` are for row-level state changes and are
+  // OUTLINED so a table of fifty rows does not become a wall of solid
+  // colour; `ghost` is for inline actions with no chrome at all.
+  //
+  // `bg-seal` is the console's accent (blue-600) — see the `.adm-surface`
+  // token override in globals.css. The public site's seal red is not used
+  // anywhere in here.
+  primary:
+    'bg-seal text-white border border-transparent shadow-sm hover:bg-seal/90 active:bg-seal/95',
+  secondary:
+    'bg-paper-soft text-ink border border-ink/20 shadow-sm hover:bg-paper-deep hover:border-ink/25',
   success: 'bg-transparent text-success border border-success/40 hover:bg-success/10',
   danger: 'bg-transparent text-danger border border-danger/40 hover:bg-danger/10',
   ghost: 'bg-transparent text-ink-soft border border-transparent hover:bg-paper-deep hover:text-ink',
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  sm: 'text-xs px-2.5 py-1 gap-1',
-  md: 'text-sm px-3.5 py-1.5 gap-1.5',
+  sm: 'text-xs px-2.5 py-1 gap-1 rounded-md',
+  md: 'text-[13px] px-3.5 py-1.5 gap-1.5 rounded-md',
 };
 
 function buttonClass(variant: ButtonVariant, size: ButtonSize, extra: string): string {
   return [
-    'inline-flex items-center justify-center rounded font-normal whitespace-nowrap',
+    'inline-flex items-center justify-center font-medium whitespace-nowrap',
     'transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-seal',
     VARIANT_CLASS[variant],

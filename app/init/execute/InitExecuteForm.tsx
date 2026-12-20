@@ -81,6 +81,17 @@ interface SeedResponse {
   seeds: SeedOutcome[];
 }
 
+/** The union of every phase's success payload — the shape `okShape.data`
+ *  narrows to before `phase.format` receives it. */
+type InitExecuteFormResult =
+  | InitTablesResponse
+  | InitAppConfigResponse
+  | AutoPopulateResponse
+  | CreateAdminResponse
+  | InitActivateResponse
+  | MigrateResponse
+  | SeedResponse;
+
 /** Discriminated union: each phase pins its request body + response shape so a
  *  future API field rename surfaces as a tsc error, not a silent mis-format. */
 type Phase =
@@ -189,14 +200,21 @@ export function InitExecuteForm() {
   useEffect(() => {
     const raw = typeof window !== 'undefined' ? sessionStorage.getItem(STORAGE_KEY) : null;
     if (!raw) {
-      // User skipped step 2 (or sessionStorage was cleared). Send back.
-      router.replace('/init/admin');
+      // No token in this browser: either step 2 was done in another
+      // browser/tab, the sessionStorage was cleared, or the credentials
+      // were already consumed by a create-admin run. Redirecting back to
+      // /init/admin is NOT always safe — that page redirects forward to
+      // here when its `setup.wizard.admin_done` marker is set, which
+      // would turn the two pages into an infinite redirect loop. So the
+      // redirect carries `?force=1`, and /init/admin skips its
+      // marker-based skip when it sees it.
+      router.replace('/init/admin?force=1');
       return;
     }
     try {
       setCreds(JSON.parse(raw));
     } catch {
-      router.replace('/init/admin');
+      router.replace('/init/admin?force=1');
     }
   }, [router]);
 
@@ -247,7 +265,16 @@ export function InitExecuteForm() {
     setBusy(true);
     setErr(null);
     setCredsExpired(false);
-    setSubSteps(INITIAL.map((s) => ({ ...s, status: 'idle', detail: undefined })));
+    // Resume, not restart: every phase already marked `done` keeps its
+    // status. The previous version reset ALL steps to idle and replayed
+    // from `tables`, which made the "重试失败步骤" button re-run — and
+    // re-await — up to eleven long import phases to reach the one that
+    // failed (the import routes are idempotent-skip, but the waits are
+    // real minutes on a fresh database). The loop below skips `done`
+    // phases; a retry after a partial run continues where it stopped.
+    setSubSteps((steps) =>
+      steps.map((s) => (s.status === 'failed' ? { ...s, status: 'idle', detail: undefined } : s)),
+    );
 
     const phases: Phase[] = [
       {
@@ -298,6 +325,9 @@ export function InitExecuteForm() {
     ];
 
     for (const phase of phases) {
+      // Resume semantics: a phase already completed in a previous attempt
+      // is skipped, not re-run.
+      if (subSteps.find((s) => s.id === phase.id)?.status === 'done') continue;
       update(phase.id, { status: 'running' });
       try {
         const res = await fetch(phase.endpoint, {
@@ -305,30 +335,59 @@ export function InitExecuteForm() {
           headers: { 'Content-Type': 'application/json' },
           body: phase.body ? JSON.stringify(phase.body) : undefined,
         });
-        const data = await res.json();
-        if (!data.ok) {
-          const detail = data.error?.code
-            ? `${data.error.code}: ${data.error.message ?? '失败'}`
-            : (data.error?.message ?? '失败');
+        let data: unknown;
+        try {
+          data = await res.json();
+        } catch {
+          // A non-JSON body (a 502 gateway page, a bare proxy error) must
+          // not crash on res.json(); report the HTTP status instead — it
+          // is what the operator can act on anyway.
+          data = null;
+        }
+        const okShape = data as {
+          ok?: boolean;
+          error?: { code?: string; message?: string };
+          data?: InitExecuteFormResult;
+        } | null;
+        if (!res.ok || !okShape?.ok) {
+          const detail = okShape?.error?.code
+            ? `${okShape.error.code}: ${okShape.error.message ?? '失败'}`
+            : (okShape?.error?.message ?? `HTTP ${res.status}`);
           update(phase.id, { status: 'failed', detail });
-          if (phase.id === 'create_admin' && data.error?.code === 'token_expired') {
+          // The admin token is one-shot: ANY create_admin failure invalidates
+          // the stored credentials as far as this page is concerned. (Since
+          // the server now restores the token on INSERT failure the token
+          // may technically still be live, but the page cannot tell — and
+          // directing the user back to step 2 is always a safe, working
+          // path. The old code only did this for token_expired, which left
+          // the retry button playing a dead token for every other failure.)
+          if (phase.id === 'create_admin') {
             setCredsExpired(true);
           }
           setErr(`${phase.id} 失败: ${detail}`);
           setBusy(false);
           return;
         }
-        if (data.data?.failed) {
-          const detail = `失败: ${data.data.failed}`;
+        if (!okShape?.data) {
+          // A 200 with an empty payload would crash the formatter — treat
+          // it as a phase failure with a status-derived message.
+          const detail = `HTTP ${res.status}: empty response body`;
           update(phase.id, { status: 'failed', detail });
+          if (phase.id === 'create_admin') setCredsExpired(true);
           setErr(`${phase.id} 失败: ${detail}`);
           setBusy(false);
           return;
         }
-        update(phase.id, { status: 'done', detail: phase.format(data.data) });
+        update(phase.id, {
+          status: 'done',
+          detail: phase.format(okShape.data as never),
+        });
       } catch (e) {
         const detail = (e as Error).message;
         update(phase.id, { status: 'failed', detail });
+        if (phase.id === 'create_admin') {
+          setCredsExpired(true);
+        }
         setErr(`${phase.id} 失败: ${detail}`);
         setBusy(false);
         return;
@@ -367,15 +426,17 @@ export function InitExecuteForm() {
   }
 
   const groups: { title: string; ids: SubStep['id'][] }[] = [
-    // The seed sits right after the migrations because that is where it
-    // runs: the migrations add the column the seed fills. Keeping the two
-    // in one group makes the displayed order match the executed order.
-    { title: '数据库结构', ids: ['tables', 'app_config', 'migrations', 'seed'] },
+    // The displayed order matches the EXECUTED order (the phases array in
+    // runPhases). A previous grouping showed `migrations`/`seed` under
+    // 数据库结构 even though they run after the admin/activate phases,
+    // which made the page lie about dependencies during a failure.
+    { title: '数据库结构', ids: ['tables', 'app_config'] },
     {
       title: '数据导入',
       ids: ['poems', 'classics', 'sutras', 'chars', 'rare_chars', 'char_etymology'],
     },
-    { title: '账号与激活', ids: ['create_admin', 'activate', 'mark_complete'] },
+    { title: '账号与激活', ids: ['create_admin', 'activate'] },
+    { title: '迁移与数据补齐', ids: ['migrations', 'seed', 'mark_complete'] },
   ];
 
   function statusClass(s: SubStep['status']) {

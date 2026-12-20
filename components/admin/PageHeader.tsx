@@ -21,20 +21,26 @@ export interface PageHeaderProps {
  * as the viewport changed.
  *
  * This is the one place that decides what an admin page header looks like.
+ * It is the console's type scale: sans, tight tracking, a quiet eyebrow,
+ * and actions pushed to the right — a workspace header, not a page title.
  */
 export function PageHeader({ title, description, actions, eyebrow }: PageHeaderProps) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-ink/10 pb-3">
+    <header className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {eyebrow ? (
-          <div className="text-[11px] tracking-[0.2em] text-ink-faint mb-1">{eyebrow}</div>
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-ink-faint">
+            {eyebrow}
+          </div>
         ) : null}
-        <h1 className="font-kai text-2xl text-ink leading-tight">{title}</h1>
+        <h1 className="text-xl font-semibold leading-tight tracking-tight text-ink md:text-2xl">
+          {title}
+        </h1>
         {description ? (
-          <p className="text-sm text-ink-soft mt-1.5 max-w-2xl">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>
   );
 }

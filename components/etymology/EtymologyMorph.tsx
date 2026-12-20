@@ -109,7 +109,7 @@ export function EtymologyMorph({
       aria-label="字形演变"
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="focus:outline-none"
+      className="rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-seal focus-visible:ring-offset-2"
     >
       {/* Header row: char + level badge + coverage hint */}
       <div className="flex items-baseline gap-3 mb-4 flex-wrap">

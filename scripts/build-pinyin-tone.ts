@@ -43,6 +43,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { syllableKeyOf, type ToneEntry, type ToneTable } from '../lib/pinyin-tone-decode';
+import { loadCorpus } from './lib/corpora';
 
 /** Real corpus frequencies, words AND single characters (fxsjy's jieba dict). */
 const JIEBA_URLS = [
@@ -158,33 +159,15 @@ export function buildToneTable(
  * flaky link, and a build that dies after downloading 1.9 MB is annoying.
  * Mirrors × retries turn that into a non-event.
  */
-async function fetchText(urls: readonly string[], attempts = 2): Promise<string> {
-  let lastError: unknown = null;
-  for (const url of urls) {
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`fetch ${url} -> ${res.status}`);
-        return await res.text();
-      } catch (error) {
-        lastError = error;
-        console.log(`  attempt ${attempt}/${attempts} failed: ${String(error).slice(0, 80)}`);
-        if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
-      }
-    }
-  }
-  throw new Error(`every source failed: ${String(lastError)}`);
-}
-
 async function main(): Promise<void> {
   console.log('Fetching jieba frequencies...');
-  const jiebaText = await fetchText(JIEBA_URLS);
+  const jiebaText = await loadCorpus(JIEBA_URLS);
   console.log(`  ${jiebaText.length} bytes`);
   const { charFreqs } = parseJieba(jiebaText);
   console.log(`  ${charFreqs.size} single-character frequencies`);
 
   console.log('Fetching the phrase-pinyin corpus...');
-  const pinyinText = await fetchText(PINYIN_URLS);
+  const pinyinText = await loadCorpus(PINYIN_URLS);
   console.log(`  ${pinyinText.length} bytes`);
 
   console.log('Building the tone-aware table...');

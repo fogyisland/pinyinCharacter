@@ -71,7 +71,8 @@ export async function POST(req: NextRequest) {
         userAgent: ua,
       });
     } catch (err) {
-      return badRequest('insert_failed', (err as Error).message);
+      console.error('[notes] insert failed:', err);
+      return badRequest('insert_failed', '留言保存失败，请稍后再试');
     }
 
     await bumpRateLimit({ ip, email: parsed.data.email ?? null });

@@ -37,12 +37,13 @@ export function ForgotForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-3">
       <div>
-        <label className="block text-sm mb-1 text-ink">用户名</label>
+        <label htmlFor="forgot-username" className="block text-sm mb-1 text-ink">用户名</label>
         <input
+          id="forgot-username"
           type="text"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           required
           minLength={3}
           maxLength={32}

@@ -14,13 +14,28 @@ export type NavItem = { href: string; label: string };
  * reads each cluster as one section.
  */
 export type NavGroupId =
-  'dictionary' | 'prosody' | 'culture' | 'worksheet' | 'classics' | 'teach' | 'game' | 'feedback';
+  | 'dictionary'
+  | 'prosody'
+  | 'culture'
+  | 'heritage'
+  | 'guochao'
+  | 'guohua'
+  | 'history'
+  | 'worksheet'
+  | 'classics'
+  | 'teach'
+  | 'game'
+  | 'feedback';
 
 export const NAV_GROUPS: Readonly<Record<NavGroupId, { label: string }>> = {
   dictionary: { label: '字典' },
   prosody: { label: '声律' },
   classics: { label: '经典阅读' },
   culture: { label: '传统文化' },
+  heritage: { label: '非遗' },
+  guochao: { label: '国潮' },
+  guohua: { label: '国画' },
+  history: { label: '历史' },
   worksheet: { label: '学习' },
   teach: { label: '教学' },
   game: { label: '游戏' },
@@ -42,6 +57,14 @@ export const NAV_LINKS: readonly NavLink[] = [
   { group: 'classics', href: '/ancient', label: '古籍' },
   { group: 'classics', href: '/sutra', label: '佛经' },
   { group: 'culture', href: '/culture', label: '传统文化' },
+  { group: 'culture', href: '/regional-arts', label: '各地技艺' },
+  { group: 'culture', href: '/festivals', label: '传统节日' },
+  { group: 'heritage', href: '/heritage', label: '非遗' },
+  { group: 'guochao', href: '/guochao', label: '国潮' },
+  { group: 'guohua', href: '/guohua', label: '国画' },
+  // `/history` is the signed-in user's conversion history; the dynasty
+  // timeline deliberately uses `/dynasties` to avoid colliding with it.
+  { group: 'history', href: '/dynasties', label: '历史' },
   { group: 'worksheet', href: '/worksheet', label: '字帖' },
   { group: 'worksheet', href: '/worksheet/practice', label: '练字模板' },
   { group: 'worksheet', href: '/dictation', label: '听写' },

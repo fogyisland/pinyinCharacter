@@ -2,6 +2,7 @@ import os
 import shutil
 import sys
 import gzip
+import subprocess
 
 SRC = '.'
 # The destination can be redirected with the PIYIN_UP_DEST environment
@@ -11,6 +12,50 @@ SRC = '.'
 # first and swapping it in after the audit passes keeps the last good
 # bundle intact until the new one is known to be sound.
 DST = os.environ.get('PIYIN_UP_DEST') or './Up'
+
+
+# ---------------------------------------------------------------------------
+# QUALITY GATE — run BEFORE anything is copied.
+#
+# The deploy bundle is what the server runs, and the server never re-verifies
+# (lint / type checks are skipped in its `next build`). The quality gate
+# therefore lives here, at packaging time: lint + type check + unit tests
+# must all pass, or no bundle is produced. Skipping is possible only via
+# SKIP_QUALITY_GATE=1, which exists solely for emergencies (e.g. repacking
+# a historical commit to reproduce a customer bug); the printed banner makes
+# such bundles unmistakable.
+# ---------------------------------------------------------------------------
+def run_quality_gate():
+    if os.environ.get('SKIP_QUALITY_GATE') == '1':
+        print('*** QUALITY GATE SKIPPED (SKIP_QUALITY_GATE=1) — this bundle is NOT verified ***',
+              file=sys.stderr)
+        return True
+    # npm on Windows is npm.cmd; shell=True resolves it without a shim.
+    steps = [
+        ('ESLint', 'npm run lint'),
+        ('Type check', 'npx tsc -p tsconfig.build.json --noEmit'),
+        # Unit tests only. The full `npm test` also runs integration tests
+        # that need a live local MySQL with the right credentials; a dev
+        # machine whose DB password has drifted must not be unable to
+        # package at all. Unit tests cover all pure logic; integration
+        # suites run explicitly (npm test) when DB-affecting code changes.
+        ('Unit tests', 'npx vitest run tests/unit'),
+    ]
+    for label, cmd in steps:
+        print(f'[quality-gate] {label}: {cmd}')
+        result = subprocess.run(cmd, shell=True)
+        if result.returncode != 0:
+            print(f'\n[quality-gate] FAILED at "{label}" (exit {result.returncode}).',
+                  file=sys.stderr)
+            print('[quality-gate] No bundle written. Fix the issue, then re-run copy-to-up.py.',
+                  file=sys.stderr)
+            return False
+        print(f'[quality-gate] {label} passed.')
+    return True
+
+
+if not run_quality_gate():
+    sys.exit(1)
 
 # rmtree(Up/) at start — re-runs are hermetic. (If Up/ doesn't exist yet,
 # shutil.rmtree(..., ignore_errors=True) is a no-op.)
@@ -54,6 +99,11 @@ EXCLUDE_DIRS = {
     '.vscode',
     '.idea',
     '.tmp',              # Throwaway scratch (font screenshots, dev logs)
+    '.worktrees',        # Other branches' worktrees — never ship. They hold a
+                         # full source/data/asset snapshot and once added 167 MB
+                         # of dead weight (plus stale .tmp backups) to Up/.
+    'assets/ai-images',  # Raw AI artwork used only to generate public/images/*.webp.
+                         # No runtime code reads it; shipping it added 787 MB.
 }
 
 # Directory names that are excluded at ANY depth, because they are
@@ -254,6 +304,16 @@ def write_up_readme():
     content = '''# 字韵 — 部署包
 
 > 客户自部署版本(Up/)。**部署包里没有 `.env`** —— 运行时配置全部走 `/init` 向导 / `/admin/settings`,不需要手改任何配置文件。
+>
+> 本包在生成时已通过本地质量门禁(ESLint + TypeScript 类型检查 + 单元测试)。服务器端只做构建和启动,**不需要再跑任何验证**。
+>
+> ⚠️ **升级部署时 rsync 必须带 `--exclude='.env'`**:`--delete` 会删掉服务器上「包里没有」的文件,而包里没有 `.env` —— 裸的 `--delete` 会把服务器的 `.env`(数据库密码 + JWT_SECRET)一并删除,重启后整站被 SetupGuard 判为「未初始化」而跳回 /init 向导。正确的上传命令:
+>
+> ```bash
+> rsync -avz --delete --progress --exclude='.env' Up/ user@server:/opt/pinyin-character/
+> ```
+>
+> 只要服务器 `.env` 还在(或 /init 完成过一次),**更新代码不会让系统重新进入 /init** —— 是否初始化的唯一依据是数据库里的 `setup.completed` 标志,与代码文件无关。
 
 ## 快速开始(4 步)
 
@@ -367,4 +427,5 @@ def normalize_permissions(directory):
 write_up_readme()
 normalize_permissions(DST)
 print('Generated Up/README.md + normalized permissions (no .env in the bundle)')
+print('NOTE: when uploading, rsync MUST carry --exclude=\'.env\' — see Up/README.md')
 

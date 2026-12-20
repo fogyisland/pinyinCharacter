@@ -1,5 +1,34 @@
 @import 'tailwindcss';
 
+/* Keyboard users can bypass the navigation without seeing a link in the
+   painted page. It becomes visible only when focused. */
+.skip-link {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  z-index: 200;
+  padding: 0.6rem 1rem;
+  background: var(--color-ink);
+  color: var(--color-paper-soft);
+  border-radius: 0 0 4px 0;
+}
+.skip-link:focus-visible {
+  left: 0;
+  outline: 2px solid var(--color-seal);
+  outline-offset: 2px;
+}
+
+/* Remove the 300ms double-tap delay on touch devices and keep modal scroll
+   from chaining to the page behind it. */
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+[role='dialog'] {
+  overscroll-behavior: contain;
+}
+
 /* ============ Design Tokens (字·韵) ============ */
 @theme {
   /* Colors */
@@ -282,6 +311,167 @@
 .adm-surface .card-paper:hover {
   border-color: rgba(58, 42, 20, 0.1);
   box-shadow: var(--shadow-paper);
+}
+
+/* ============ Admin theme (SaaS) ============ */
+/*
+ * The admin wears a different skin from the public site.
+ *
+ * The public site is a paper-and-ink brand: warm cream, seal red, 楷体
+ * headings. That is right for a page a visitor reads, and wrong for a
+ * console an operator uses for an hour: the warm palette lowers contrast
+ * between a label and its value, the 楷体 face slows scanning of a dense
+ * table, and seal-red is the site's accent AND its danger colour, so a
+ * destructive button looked like a call to action.
+ *
+ * Rather than restyling 33 pages by hand, the whole console is re-skinned
+ * by REDECLARING THE SEMANTIC TOKENS inside `.adm-surface`. Every Tailwind
+ * utility in the admin (`bg-paper-soft`, `text-ink-soft`, `border-ink/10`,
+ * …) compiles to `var(--color-*)`, so overriding the variables here
+ * repaints every page at once — and because the override is scoped to the
+ * admin wrapper, the public site is untouched.
+ *
+ * The mapping from the brand tokens to the console tokens:
+ *
+ *   paper       page background      slate-50   #f8fafc
+ *   paper-soft  card / panel         white      #ffffff
+ *   paper-deep  hover / table head   slate-100  #f1f5f9
+ *   paper-warm  subtle fill / rule   slate-200  #e2e8f0
+ *   ink         primary text         slate-900  #0f172a
+ *   ink-soft    secondary text       slate-600  #475569
+ *   ink-faint   tertiary / labels    slate-400  #94a3b8
+ *   seal        accent / primary     blue-600   #2563eb
+ *
+ * The accent moves from seal-red to blue for the reason above: blue is a
+ * neutral "this is the action" colour, and it frees red for danger only.
+ */
+.adm-surface {
+  --color-paper: #f8fafc;
+  --color-paper-soft: #ffffff;
+  --color-paper-deep: #f1f5f9;
+  --color-paper-warm: #e2e8f0;
+  --color-ink: #0f172a;
+  --color-ink-soft: #475569;
+  --color-ink-faint: #94a3b8;
+  --color-seal: #2563eb;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-info: #0284c7;
+
+  /* Tighter, cooler shadows than the paper token set: a console reads as
+   * "UI", not as a printed page, and a warm shadow under a white card
+   * looks like a stain. */
+  --shadow-paper: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-paper-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-paper-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+/* The console's cards are plain white with a hairline, no paper texture. */
+.adm-surface .card-paper {
+  border-color: #e2e8f0;
+  box-shadow: var(--shadow-paper);
+}
+.adm-surface .card-paper:hover {
+  border-color: #cbd5e1;
+  box-shadow: var(--shadow-paper);
+}
+
+/* Admin headings are sans, not 楷体: an operator scans them, does not read
+ * them like a poem. Overriding the utility (rather than editing 33 pages)
+ * keeps the public site's 楷体 headings intact. */
+.adm-surface :is(h1, h2).font-kai {
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+}
+
+/* Table head / banding in the console palette. */
+@media (min-width: 768px) {
+  .adm-surface .rt-table thead th {
+    background-color: #f8fafc;
+    box-shadow: inset 0 -1px 0 #e2e8f0;
+    color: #64748b;
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+  .adm-surface .rt-table tbody tr:nth-child(even) {
+    background-color: transparent;
+  }
+  .adm-surface .rt-table tbody tr:hover {
+    background-color: #f8fafc;
+  }
+  .adm-surface .rt-table tbody td {
+    border-bottom: 1px solid #f1f5f9;
+  }
+}
+
+@media (max-width: 767px) {
+  .adm-surface .rt-table tr {
+    border-color: #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: var(--shadow-paper);
+  }
+  .adm-surface .rt-table td[data-mobile='title'] {
+    border-bottom-color: #f1f5f9;
+  }
+}
+
+/* Form controls: the console's own focus ring (blue, 2px) instead of the
+ * paper site's seal-red outline. */
+.adm-surface .adm-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  outline: none;
+}
+
+/* Dark console: slate rather than the public site's forest green, so the
+ * two surfaces stay visually distinct when both are open in two tabs. */
+@media screen {
+  html[data-theme='dark'] .adm-surface {
+    --color-paper: #0b1220;
+    --color-paper-soft: #111a2b;
+    --color-paper-deep: #1a2439;
+    --color-paper-warm: #26334a;
+    --color-ink: #e8eef9;
+    --color-ink-soft: #a9b6cc;
+    --color-ink-faint: #7a8aa3;
+    --color-seal: #60a5fa;
+    --color-success: #4ade80;
+    --color-warning: #fbbf24;
+    --color-danger: #f87171;
+    --color-info: #38bdf8;
+    --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-paper-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-paper-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  }
+  html[data-theme='dark'] .adm-surface .card-paper {
+    border-color: #26334a;
+  }
+  html[data-theme='dark'] .adm-surface .card-paper:hover {
+    border-color: #33415c;
+  }
+  html[data-theme='dark'] .adm-surface .adm-input:focus {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18);
+  }
+  html[data-theme='dark'] .adm-surface .rt-table thead th {
+    background-color: #0f172a;
+    box-shadow: inset 0 -1px 0 #26334a;
+    color: #8b9bb4;
+  }
+  html[data-theme='dark'] .adm-surface .rt-table tbody tr:hover {
+    background-color: #162136;
+  }
+  html[data-theme='dark'] .adm-surface .rt-table tbody td {
+    border-bottom-color: #1a2439;
+  }
+  html[data-theme='dark'] .adm-surface .rt-table tr {
+    background: #111a2b;
+    border-color: #26334a;
+  }
 }
 
 /* ============ Admin form controls ============ */
@@ -845,4 +1035,174 @@ textarea.adm-input {
 }
 .copy-char--disabled {
   pointer-events: none;
+}
+
+/* ============ 焚香观经 · Zen ambience ============ */
+/* Everything is scoped to .zen-view so the reading/copy pages keep their
+   existing paper look. The motion is intentionally soft and slow — this is a
+   meditation space, not a dashboard. `prefers-reduced-motion` disables the
+   decorative motion while keeping the sutra fully readable. */
+.zen-view {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  overflow: hidden;
+  background: #0b100d;
+  color: #e8d6a8;
+}
+.zen-art {
+  position: absolute;
+  inset: -6%;
+  background-size: cover;
+  background-position: center 44%;
+  filter: sepia(0.45) saturate(0.55) brightness(0.6);
+  opacity: 0.3;
+  transform: scale(1.06);
+  animation: zen-drift 48s ease-in-out infinite alternate;
+}
+@keyframes zen-drift {
+  from {
+    transform: scale(1.04) translate3d(-1.2%, 0, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(1.2%, -1.5%, 0);
+  }
+}
+.zen-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 46% at 50% 60%, rgba(201, 150, 74, 0.17), transparent 72%),
+    radial-gradient(ellipse 92% 72% at 50% 44%, transparent 32%, rgba(5, 8, 6, 0.88) 100%),
+    linear-gradient(to bottom, rgba(5, 8, 6, 0.74), transparent 24%, transparent 72%, rgba(5, 8, 6, 0.9));
+}
+.zen-smoke {
+  position: absolute;
+  bottom: -14vh;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(226, 214, 190, 0.32), rgba(226, 214, 190, 0) 70%);
+  filter: blur(14px);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: zen-smoke-rise 14s ease-in-out infinite;
+}
+@keyframes zen-smoke-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7) rotate(0deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  55% {
+    transform: translate3d(26px, -42vh, 0) scale(1.25) rotate(8deg);
+    opacity: 0.38;
+  }
+  100% {
+    transform: translate3d(-16px, -78vh, 0) scale(1.7) rotate(-6deg);
+    opacity: 0;
+  }
+}
+.zen-mote {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #e3c684;
+  box-shadow: 0 0 10px 2px rgba(227, 198, 132, 0.65);
+  pointer-events: none;
+  animation: zen-mote-float 11s ease-in-out infinite;
+}
+@keyframes zen-mote-float {
+  0%,
+  100% {
+    transform: translate3d(0, 10px, 0);
+    opacity: 0.12;
+  }
+  50% {
+    transform: translate3d(12px, -30px, 0);
+    opacity: 0.72;
+  }
+}
+.zen-scroll-window {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(246, 226, 182, 0.2), transparent 62%),
+    linear-gradient(180deg, #1d221c 0%, #2a2d22 48%, #1a1f1a 100%);
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(201, 168, 106, 0.28),
+    0 24px 80px rgba(0, 0, 0, 0.65);
+}
+.zen-scroll-window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(8, 11, 9, 0.92),
+    transparent 9%,
+    transparent 91%,
+    rgba(8, 11, 9, 0.92)
+  );
+}
+.zen-rod {
+  position: relative;
+  width: 18px;
+  border-radius: 9px;
+  flex: 0 0 auto;
+  background: linear-gradient(90deg, #2a1a10, #6b4a2a 35%, #8a6440 50%, #5c3d22 70%, #241408);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.zen-rod::before,
+.zen-rod::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #1a0f08, #7a5732 40%, #a37a4b 55%, #2a180d);
+}
+.zen-rod::before {
+  top: -8px;
+}
+.zen-rod::after {
+  bottom: -8px;
+}
+.zen-text {
+  color: #e8d6a8;
+  text-shadow: 0 0 14px rgba(226, 184, 102, 0.42), 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+.zen-eq i {
+  display: block;
+  width: 2px;
+  background: #c9a86a;
+  animation: zen-eq 0.9s ease-in-out infinite alternate;
+}
+@keyframes zen-eq {
+  from {
+    height: 3px;
+  }
+  to {
+    height: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zen-art,
+  .zen-smoke,
+  .zen-mote,
+  .zen-eq i {
+    animation: none !important;
+  }
+  .zen-art {
+    transform: none;
+  }
+  .zen-smoke,
+  .zen-mote {
+    opacity: 0.12;
+  }
 }

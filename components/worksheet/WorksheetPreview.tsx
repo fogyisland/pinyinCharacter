@@ -160,7 +160,7 @@ export function WorksheetPreview(props: Props) {
             <div className="four-line-paper">
               <div className="flex items-center justify-between border-b border-ink/20 pb-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <img src="/logo.svg" alt="字·韵" className="h-6 w-6" />
+                  <img src="/logo.svg" alt="字·韵" width={24} height={24} className="h-6 w-6" />
                   <span className="font-kai text-base text-ink">字·韵</span>
                 </div>
                 <div className="text-sm text-ink-soft">
@@ -196,7 +196,7 @@ export function WorksheetPreview(props: Props) {
           >
             <div className="col-span-full flex items-center justify-between border-b border-ink/20 pb-2 mb-3">
               <div className="flex items-center gap-2">
-                <img src="/logo.svg" alt="字·韵" className="h-6 w-6" />
+                <img src="/logo.svg" alt="字·韵" width={24} height={24} className="h-6 w-6" />
                 <span className="font-kai text-base text-ink">字·韵</span>
               </div>
               <div className="text-sm text-ink-soft">

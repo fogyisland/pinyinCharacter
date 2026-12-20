@@ -7,7 +7,7 @@ export default function MembershipCancelPage() {
   return (
     <>
       <Header />
-      <main className="max-w-md mx-auto p-8 text-center space-y-4">
+      <main id="main" className="max-w-md mx-auto p-8 text-center space-y-4">
         <X className="h-12 w-12 mx-auto text-ink-soft" />
         <h1 className="font-kai text-xl">支付已取消</h1>
         <p className="text-sm text-ink-soft">您可以稍后再来。</p>

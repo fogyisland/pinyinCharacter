@@ -6,8 +6,10 @@ import type { CellStyle } from '@/lib/worksheet-types';
 import { WorksheetCell } from '@/components/worksheet/WorksheetCell';
 
 /**
- * One dictation paper: a numbered row per item, an optional pinyin line and
- * one practice cell per character.
+ * One dictation paper: each item is a numbered group with an optional pinyin
+ * line and one practice cell per character. Groups flow across the sheet and
+ * wrap onto new visual lines, so ten single-character items print as a
+ * compact grid instead of ten nearly-empty rows.
  *
  * The paper has two modes and the SAME item list feeds both:
  *
@@ -87,7 +89,12 @@ export function DictationPaper({
               </div>
             ) : null}
 
-            <div className="space-y-3">
+            {/* Items flow across the sheet instead of stacking one per line:
+                ten single-character items used to print as ten rows of one
+                cell each, which wasted the page. Each item stays a self-
+                contained group (number + pinyin + its cells) and the groups
+                wrap onto as many visual lines as the width allows. */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               {page.map((item, indexOnPage) => {
                 // Numbering runs through the whole list, not per page:
                 // the answer key and the sheet must agree on item 11.
@@ -96,41 +103,39 @@ export function DictationPaper({
                   <div
                     key={`${item.word}-${number}`}
                     data-dictation-row
-                    className="dictation-row flex items-center gap-2"
+                    className="dictation-row inline-flex break-inside-avoid items-center gap-1.5"
                   >
                     <span
                       data-dictation-number
-                      className="w-7 shrink-0 text-right text-sm tabular-nums text-ink-soft"
+                      className="w-6 shrink-0 text-right text-sm tabular-nums text-ink-soft"
                     >
                       {number}.
                     </span>
-                    <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center print:flex-row print:items-center">
-                      {printPinyin && item.pinyin !== '' ? (
+                    {printPinyin && item.pinyin !== '' ? (
+                      <span
+                        data-dictation-pinyin
+                        className="shrink-0 text-xs text-ink-faint"
+                        style={{ fontFamily: 'var(--font-han-serif)' }}
+                      >
+                        {item.pinyin}
+                      </span>
+                    ) : null}
+                    <div className="flex items-center gap-1">
+                      {item.chars.map((char, cellIndex) => (
                         <span
-                          data-dictation-pinyin
-                          className="w-24 shrink-0 text-xs text-ink-faint"
-                          style={{ fontFamily: 'var(--font-han-serif)' }}
+                          key={`${char}-${cellIndex}`}
+                          data-dictation-cell
+                          data-dictation-char={isAnswer ? char : ''}
+                          className="dictation-cell inline-block"
                         >
-                          {item.pinyin}
+                          <WorksheetCell
+                            char={isAnswer ? char : ''}
+                            style={style}
+                            size={cellSize}
+                            fontFamily="kai"
+                          />
                         </span>
-                      ) : null}
-                      <div className="flex flex-wrap items-center gap-1">
-                        {item.chars.map((char, cellIndex) => (
-                          <span
-                            key={`${char}-${cellIndex}`}
-                            data-dictation-cell
-                            data-dictation-char={isAnswer ? char : ''}
-                            className="dictation-cell inline-block"
-                          >
-                            <WorksheetCell
-                              char={isAnswer ? char : ''}
-                              style={style}
-                              size={cellSize}
-                              fontFamily="kai"
-                            />
-                          </span>
-                        ))}
-                      </div>
+                      ))}
                     </div>
                   </div>
                 );

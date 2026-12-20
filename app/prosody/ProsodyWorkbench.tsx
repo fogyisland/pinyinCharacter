@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import type { DuiyunPair } from '@/lib/duiyun-rules';
 import { isPing, toneOf } from '@/lib/duiyun-rules';
 import {
   CLASSIC_COUPLETS,
@@ -12,9 +11,23 @@ import {
   analyzeCouplet,
   analyzePoemLines,
   buildCharRhymeIndex,
+  expandDuiyunPairs,
+  type AnalyzedLine,
+  type CompactDuiyunPair,
+  type CoupletCheckResult,
 } from './prosody-data';
 
 type ActiveStudio = 'rhyme' | 'meter' | 'couplet';
+
+/** Placeholder shown for the instant before pinyin-pro has loaded. */
+const EMPTY_COUPLET_RESULT: CoupletCheckResult = {
+  upper: [],
+  lower: [],
+  lengthEqual: false,
+  tailRuleOk: false,
+  opposedCount: 0,
+  summary: '',
+};
 
 function pingZeBadge(syllable: string): { label: '平' | '仄' | '轻'; isPingTone: boolean } {
   const t = toneOf(syllable);
@@ -23,7 +36,8 @@ function pingZeBadge(syllable: string): { label: '平' | '仄' | '轻'; isPingTo
   return { label: p ? '平' : '仄', isPingTone: p };
 }
 
-export function ProsodyWorkbench({ pairs }: { pairs: readonly DuiyunPair[] }) {
+export function ProsodyWorkbench({ compactPairs }: { compactPairs: readonly CompactDuiyunPair[] }) {
+  const pairs = useMemo(() => expandDuiyunPairs(compactPairs), [compactPairs]);
   const searchParams = (() => {
     try {
       // eslint-disable-next-line react-hooks/rules-of-hooks -- wrapped in try/catch for unit test environments without router context
@@ -106,15 +120,32 @@ export function ProsodyWorkbench({ pairs }: { pairs: readonly DuiyunPair[] }) {
     [presetId],
   );
 
-  const analyzedPoem = useMemo(
-    () => analyzePoemLines(poemInput, currentPreset.pattern, rhymeIndex),
-    [poemInput, currentPreset.pattern, rhymeIndex],
-  );
+  // The analysers load pinyin-pro on demand, so they are async. Compute in
+  // an effect with a stale-result guard instead of useMemo: typing must not
+  // block on the dictionary download, and an older slow result must never
+  // overwrite a newer one.
+  const [analyzedPoem, setAnalyzedPoem] = useState<AnalyzedLine[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void analyzePoemLines(poemInput, currentPreset.pattern, rhymeIndex).then((result) => {
+      if (!cancelled) setAnalyzedPoem(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [poemInput, currentPreset.pattern, rhymeIndex]);
 
-  const coupletResult = useMemo(
-    () => analyzeCouplet(upperInput, lowerInput, rhymeIndex),
-    [upperInput, lowerInput, rhymeIndex],
-  );
+  const [coupletResult, setCoupletResult] =
+    useState<CoupletCheckResult>(EMPTY_COUPLET_RESULT);
+  useEffect(() => {
+    let cancelled = false;
+    void analyzeCouplet(upperInput, lowerInput, rhymeIndex).then((result) => {
+      if (!cancelled) setCoupletResult(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [upperInput, lowerInput, rhymeIndex]);
 
   function selectPreset(id: string) {
     const found = METER_PRESETS.find((p) => p.id === id);

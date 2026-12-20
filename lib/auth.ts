@@ -187,7 +187,7 @@ export type RequireAdminResult =
  * Server page usage:
  *   const auth = await requireAdmin();
  *   if (!auth.ok) {
- *     if (auth.reason === 'unauthenticated') redirect('/?auth=login');
+ *     if (auth.reason === 'unauthenticated') redirect('/login');
  *     else redirect('/?error=forbidden');
  *   }
  */

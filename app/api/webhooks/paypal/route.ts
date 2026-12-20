@@ -74,9 +74,12 @@ export async function POST(req: NextRequest) {
             await capturePayPalOrder(orderId);
           } catch (err) {
             await updatePaymentOrderStatus(orderId, 'failed');
+            // The caller is PayPal, but leaking the raw upstream/driver error
+            // is still avoidable: log it server-side and return a stable code.
+            console.error('[paypal] capture failed for order', orderId, err);
             return NextResponse.json({
               ok: true,
-              data: { captured: false, error: (err as Error).message },
+              data: { captured: false, error: 'capture_failed' },
             });
           }
         }

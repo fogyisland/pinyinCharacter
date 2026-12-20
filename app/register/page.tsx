@@ -55,35 +55,39 @@ export default function RegisterPage() {
       <h1 className="font-serif text-2xl text-ink text-center mb-6">注册</h1>
       <form onSubmit={submit} className="space-y-3">
         <input
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
-          placeholder="用户名 (3-32 字符)"
+          aria-label="用户名"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
+          placeholder="用户名（3–32 字符）…"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoComplete="username"
           disabled={busy}
         />
         <input
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          aria-label="邮箱"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           type="email"
-          placeholder="邮箱"
+          placeholder="邮箱…"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="email"
           disabled={busy}
         />
         <input
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          aria-label="密码"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           type="password"
-          placeholder="密码 (≥ 8 字符)"
+          placeholder="密码（至少 8 字符）…"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
           disabled={busy}
         />
         <input
-          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus:border-seal focus:outline-none"
+          aria-label="再次输入密码"
+          className="w-full border border-ink/20 rounded px-3 py-2 bg-paper-soft focus-visible:border-seal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal/30"
           type="password"
-          placeholder="再次输入密码"
+          placeholder="再次输入密码…"
           value={passwordConfirm}
           onChange={(e) => setPasswordConfirm(e.target.value)}
           autoComplete="new-password"
@@ -91,7 +95,7 @@ export default function RegisterPage() {
         />
         {error && <p className="text-sm text-seal">{error}</p>}
         <button type="submit" disabled={busy} className="w-full btn-seal disabled:opacity-50">
-          {busy ? '...' : '注册'}
+          {busy ? '注册中…' : '注册'}
         </button>
       </form>
       <p className="text-xs text-ink-faint mt-4 text-center">

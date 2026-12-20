@@ -8,7 +8,7 @@ export const revalidate = 3600;
 export async function GET() {
   const raw = readFileSync(join(process.cwd(), 'data', 'poems-manifest.json'), 'utf8');
   const manifest = JSON.parse(raw) as { updatedAt: string; items: { id: number }[] };
-  const base = await getRuntimeSiteUrl();
+  const base = await getRuntimeSiteUrl(process.env, { requireConfigured: true });
   const lastmod = new Date(manifest.updatedAt).toISOString();
   const urls = manifest.items
     .map(

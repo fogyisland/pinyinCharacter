@@ -8,6 +8,7 @@ import { buildMetadata } from '@/lib/seo/metadata';
 import pairs from '@/data/duiyun-pairs.json';
 import type { DuiyunPair } from '@/lib/duiyun-rules';
 import { ProsodyWorkbench } from './ProsodyWorkbench';
+import { compactDuiyunPairs } from './prosody-data';
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildMetadata({
@@ -84,7 +85,7 @@ export default function ProsodyPage() {
 
         {/* 声律交互工作台 */}
         <Suspense fallback={null}>
-          <ProsodyWorkbench pairs={typedPairs} />
+          <ProsodyWorkbench compactPairs={compactDuiyunPairs(typedPairs)} />
         </Suspense>
 
         {/* 原典与实操跳转 */}

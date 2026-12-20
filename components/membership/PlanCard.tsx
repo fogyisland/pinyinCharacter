@@ -56,7 +56,7 @@ export function PlanCard({
         <CheckoutButton planKey={plan.planKey} label="立即开通" />
       ) : (
         <a
-          href={`/?auth=login&next=/membership`}
+          href={`/login?next=${encodeURIComponent('/membership')}`}
           className="block text-center text-sm px-4 py-2 border border-ink/20 rounded text-ink hover:bg-paper-deep"
         >
           登录后开通

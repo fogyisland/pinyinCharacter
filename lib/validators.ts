@@ -285,7 +285,9 @@ export const registerSchema = z.object({
     .max(32)
     .regex(/^[a-zA-Z0-9_\-]+$/, '用户名仅支持字母数字下划线短横'),
   email: z.string().email('邮箱格式不正确'),
-  password: z.string().min(8).max(128),
+  // bcrypt only hashes the first 72 bytes; accepting more here would create
+  // passwords that are silently equivalent to their 72-byte prefix.
+  password: z.string().min(8).max(72),
 });
 
 export const loginSchema = z.object({

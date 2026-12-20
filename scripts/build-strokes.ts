@@ -8,10 +8,11 @@
  * StrokeOrderCard gracefully hides itself for those chars.
  *
  * Modes:
- *   default          Process all chars from data/general-standard-chinese-characters.json.
- *   --missing        Only process chars that don't have a JSON file in public/strokes/.
- *                    Use this for incremental builds when only a few new chars
- *                    were added (e.g. after `pnpm tsx scripts/import-chars.ts`).
+ *   default          INCREMENTAL: only process chars without a JSON file in
+ *                    public/strokes/. Most of the 8k files are already tracked,
+ *                    so a full re-fetch was 8105 pointless network requests.
+ *   --all            Force a full rebuild of every char.
+ *   --missing        Accepted as an alias for the (now default) incremental mode.
  *   --from-db        Read char list from chars table (DB) instead of standard list.
  *                    Combine with --missing to add strokes for new DB chars.
  *   --char <X>       Only process single char.
@@ -59,6 +60,7 @@ export interface BuildStrokesOptions {
   readdir?: typeof readdir;
   // CLI flags
   missing?: boolean;
+  all?: boolean;
   fromDb?: boolean;
   char?: string;
   level?: number;
@@ -124,10 +126,10 @@ export async function buildStrokes(options: BuildStrokesOptions = {}): Promise<B
     await mkdirImpl(OUTPUT_DIR, { recursive: true });
   }
 
-  // --missing: filter to only chars without existing JSON
+  // Incremental by default; --all is the explicit full-rebuild escape hatch.
   let toProcess = chars;
   let skipped = 0;
-  if (options.missing) {
+  if (!options.all) {
     const existing = await listExistingStrokes(readdirImpl, OUTPUT_DIR);
     toProcess = chars.filter((c) => !existing.has(c));
     skipped = chars.length - toProcess.length;
@@ -182,6 +184,7 @@ function parseArgs(): BuildStrokesOptions {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--missing') opts.missing = true;
+    else if (a === '--all') opts.all = true;
     else if (a === '--from-db') opts.fromDb = true;
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--no-manifest') opts.noManifest = true;
@@ -212,8 +215,9 @@ if (isMain) {
       if (!opts.noManifest && !opts.char) {
         console.log(`Manifest: ${MANIFEST_FILE}`);
       }
-      // sanity check (only for full builds, not --missing or --char)
-      if (!opts.missing && !opts.char) {
+      // Sanity check only on forced full builds; incremental runs have a
+      // small denominator and would trip the 25% threshold spuriously.
+      if (opts.all && !opts.char) {
         const total = supported.length + missing.length;
         const missingPct = total > 0 ? (missing.length / total) * 100 : 0;
         if (missingPct > 25) {

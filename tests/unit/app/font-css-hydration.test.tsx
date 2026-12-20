@@ -31,7 +31,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { act } from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ASYNC_STYLESHEET_FLIP } from '@/lib/font-css-flip';
+import { ASYNC_STYLESHEET_FLIP, buildFontExtLoader } from '@/lib/font-css-flip';
 
 const ROOT = resolve(__dirname, '..', '..', '..');
 
@@ -185,32 +185,33 @@ describe('async font stylesheets and React hydration', () => {
 describe('app/layout.tsx', () => {
   const layout = readFileSync(resolve(ROOT, 'app', 'layout.tsx'), 'utf8');
 
-  it('marks every async stylesheet with suppressHydrationWarning', () => {
-    // `[^>]*?` keeps the match inside a single tag, so the blocking
-    // stylesheet (which has no media attribute) cannot be picked up.
-    //
-    // ⚠️ FIVE, not two: the sans ext tier, the hot tiers of the brand and
-    // serif typefaces, and the ext tiers of the brand and serif typefaces.
-    // A count that is too low would let a NEW async stylesheet ship
-    // without the flag — React would then report a hydration mismatch on
-    // every page load, in production, where nobody reads the console.
+  it('marks every print-media stylesheet with suppressHydrationWarning', () => {
+    // Two hot tiers stay linked with media="print" and are promoted before
+    // hydration, so they need the escape hatch. The three EXT tiers are now
+    // injected after `load` by a plain script, so React never renders them
+    // and needs no warning.
     const asyncLinks = layout.match(/<link\s[^>]*?media="print"[^>]*?\/>/g) ?? [];
-    expect(asyncLinks).toHaveLength(5);
+    expect(asyncLinks).toHaveLength(2);
     for (const link of asyncLinks) {
       expect(link).toContain('suppressHydrationWarning');
     }
   });
 
-  it('points every async stylesheet at a manifest entry', () => {
-    // Every async link has to carry a `fontCss.<key>` href — a href that
-    // is not in the manifest is a 404, and the browser silently falls back
-    // to the system font.
+  it('points every print-media stylesheet at a manifest entry', () => {
     const asyncLinks = layout.match(/<link\s[^>]*?media="print"[^>]*?\/>/g) ?? [];
     const hrefs = asyncLinks.map((link) => /href=\{fontCss\.(\w+)\}/.exec(link)?.[1]);
-    expect(hrefs).toEqual(['sansExt', 'wenkai', 'serif', 'wenkaiExt', 'serifExt']);
+    expect(hrefs).toEqual(['wenkai', 'serif']);
     for (const href of hrefs) {
       expect(href, 'an async stylesheet has no fontCss href').toBeTruthy();
     }
+  });
+
+  it('defers all three EXT tiers out of the critical path', () => {
+    const loaderCall = /buildFontExtLoader\(\[([^\]]+)\]\)/.exec(layout)?.[1] ?? '';
+    expect(loaderCall).toContain('fontCss.sansExt');
+    expect(loaderCall).toContain('fontCss.wenkaiExt');
+    expect(loaderCall).toContain('fontCss.serifExt');
+    expect(buildFontExtLoader(['/a.css'])).toContain('requestIdleCallback');
   });
 
   it('keeps the body typeface on the critical path, without the flag', () => {

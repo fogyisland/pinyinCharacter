@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
@@ -10,17 +11,20 @@ import { verifySession, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { getClassForUser } from '@/lib/classes-store';
 
 export const dynamic = 'force-dynamic';
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 interface Props {
   params: Promise<{ id: string }>;
 }
 
 export default async function ClassDetailPage({ params }: Props) {
+  const { id } = await params;
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   const session = token ? await verifySession(token) : null;
-  if (!session) redirect('/?auth=login');
+  if (!session) redirect(`/login?next=${encodeURIComponent(`/classes/${id}`)}`);
 
-  const { id } = await params;
   const classId = Number(id);
   if (!Number.isInteger(classId) || classId <= 0) notFound();
 

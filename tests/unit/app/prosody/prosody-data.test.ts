@@ -34,8 +34,8 @@ describe('平水韵三十部谱', () => {
 });
 
 describe('analyzePoemLines — 逐字平仄校验', () => {
-  it('按标点拆行，逐字给出拼音与平仄', () => {
-    const lines = analyzePoemLines('白日依山尽，\n黄河入海流。', [], rhymeIndex);
+  it('按标点拆行，逐字给出拼音与平仄', async () => {
+    const lines = await analyzePoemLines('白日依山尽，\n黄河入海流。', [], rhymeIndex);
     expect(lines).toHaveLength(2);
     expect(lines[0]!.chars).toHaveLength(5);
     expect(lines[0]!.chars[0]!.char).toBe('白');
@@ -43,51 +43,51 @@ describe('analyzePoemLines — 逐字平仄校验', () => {
     expect(['平', '仄']).toContain(lines[0]!.chars[0]!.pingZe);
   });
 
-  it('对合乎定式的字位标 ok，不合的标 mismatch', () => {
-    const lines = analyzePoemLines('白日依山尽', ['中仄平平仄'], rhymeIndex);
+  it('对合乎定式的字位标 ok，不合的标 mismatch', async () => {
+    const lines = await analyzePoemLines('白日依山尽', ['中仄平平仄'], rhymeIndex);
     const statuses = lines[0]!.chars.map((c) => c.status);
     expect(statuses).toContain('ok');
   });
 
-  it('中字位标为 flexible 而非 mismatch', () => {
-    const lines = analyzePoemLines('白日依山尽', ['中中中中中'], rhymeIndex);
+  it('中字位标为 flexible 而非 mismatch', async () => {
+    const lines = await analyzePoemLines('白日依山尽', ['中中中中中'], rhymeIndex);
     expect(lines[0]!.chars.every((c) => c.status === 'flexible')).toBe(true);
   });
 
-  it('句尾带出韵部与韵母信息', () => {
-    const lines = analyzePoemLines('更上一层楼', [], rhymeIndex);
+  it('句尾带出韵部与韵母信息', async () => {
+    const lines = await analyzePoemLines('更上一层楼', [], rhymeIndex);
     const tail = lines[0]!.chars.at(-1)!;
     expect(tail.char).toBe('楼');
     expect(tail.final).toBeTruthy();
   });
 
-  it('空输入不抛错', () => {
-    expect(analyzePoemLines('', [], rhymeIndex)).toHaveLength(0);
+  it('空输入不抛错', async () => {
+    expect(await analyzePoemLines('', [], rhymeIndex)).toHaveLength(0);
   });
 });
 
 describe('analyzeCouplet — 楹联对仗校验', () => {
-  it('字数相等且上仄下平时给出肯定结论', () => {
-    const result = analyzeCouplet('风高秋月白', '雨霁晚霞红', rhymeIndex);
+  it('字数相等且上仄下平时给出肯定结论', async () => {
+    const result = await analyzeCouplet('风高秋月白', '雨霁晚霞红', rhymeIndex);
     expect(result.lengthEqual).toBe(true);
     expect(result.summary).toContain('合乎');
     expect(result.opposedCount).toBeGreaterThan(0);
   });
 
-  it('字数不等时明确提示', () => {
-    const result = analyzeCouplet('风高秋月白', '雨霁晚霞红又多', rhymeIndex);
+  it('字数不等时明确提示', async () => {
+    const result = await analyzeCouplet('风高秋月白', '雨霁晚霞红又多', rhymeIndex);
     expect(result.lengthEqual).toBe(false);
     expect(result.summary).toContain('字数不等');
   });
 
-  it('上平下仄时提示尾字不合定则', () => {
-    const result = analyzeCouplet('一园春雨杏花红', '两岸晓烟杨柳绿', rhymeIndex);
+  it('上平下仄时提示尾字不合定则', async () => {
+    const result = await analyzeCouplet('一园春雨杏花红', '两岸晓烟杨柳绿', rhymeIndex);
     expect(result.tailRuleOk).toBe(false);
     expect(result.summary).toContain('上仄下平');
   });
 
-  it('空输入给出引导而不是崩溃', () => {
-    expect(analyzeCouplet('', '', rhymeIndex).summary).toContain('请输入');
+  it('空输入给出引导而不是崩溃', async () => {
+    expect((await analyzeCouplet('', '', rhymeIndex)).summary).toContain('请输入');
   });
 });
 

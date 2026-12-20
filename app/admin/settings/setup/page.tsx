@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminSetupPage() {
   const auth = await requireAdmin();
   if (!auth.ok) {
-    if (auth.reason === 'unauthenticated') redirect('/?auth=login');
+    if (auth.reason === 'unauthenticated') redirect('/login');
     redirect('/?error=forbidden');
   }
   const completed = await isSetupComplete();

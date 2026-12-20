@@ -30,7 +30,16 @@ export type McpCapabilityCategory =
   | 'poem'
   | 'sutra'
   | 'classic'
-  | 'speech';
+  | 'speech'
+  | 'idiom'
+  | 'rareChar'
+  | 'culture'
+  | 'guochao'
+  | 'guohua'
+  | 'heritage'
+  | 'festival'
+  | 'regionalArt'
+  | 'dynasty';
 
 /** The Chinese label of each category, in the order the page shows them. */
 export const MCP_CAPABILITY_CATEGORY_LABELS: { key: McpCapabilityCategory; label: string }[] = [
@@ -42,6 +51,15 @@ export const MCP_CAPABILITY_CATEGORY_LABELS: { key: McpCapabilityCategory; label
   { key: 'sutra', label: '佛经' },
   { key: 'classic', label: '典籍' },
   { key: 'speech', label: '语音' },
+  { key: 'idiom', label: '成语' },
+  { key: 'rareChar', label: '罕见字' },
+  { key: 'culture', label: '传统文化' },
+  { key: 'guochao', label: '国潮' },
+  { key: 'guohua', label: '国画' },
+  { key: 'heritage', label: '非遗' },
+  { key: 'festival', label: '节日' },
+  { key: 'regionalArt', label: '各地技艺' },
+  { key: 'dynasty', label: '朝代' },
 ];
 
 /** One tool of the catalogue. */
@@ -183,6 +201,114 @@ export const MCP_CAPABILITIES: readonly McpCapability[] = [
     title: 'Read a piece of text out loud',
     summary: '一段文字的朗读：MP3 音频块，加上这次合成的元信息。',
     category: 'speech',
+  },
+  {
+    name: 'list_idioms',
+    title: 'List the Chinese idioms',
+    summary: '成语目录：词目、拼音、释义、难度与分类。',
+    category: 'idiom',
+  },
+  {
+    name: 'get_idiom',
+    title: 'Look up one Chinese idiom',
+    summary: '一条成语：拼音、释义、等级、分类与出处。',
+    category: 'idiom',
+  },
+  {
+    name: 'list_rare_chars',
+    title: 'List the rare Han characters',
+    summary: '罕见字目录：读音与释义，来自本地内容索引。',
+    category: 'rareChar',
+  },
+  {
+    name: 'get_rare_char',
+    title: 'Look up one rare Han character',
+    summary: '一个罕见字：读音、释义、异体与字源故事。',
+    category: 'rareChar',
+  },
+  {
+    name: 'list_culture_topics',
+    title: 'List the traditional culture topics',
+    summary: '传统文化五大主题，附导读与常识数量。',
+    category: 'culture',
+  },
+  {
+    name: 'get_culture_topic',
+    title: 'Read one traditional culture topic',
+    summary: '一个主题：导读、题眼、经典导读与国学常识。',
+    category: 'culture',
+  },
+  {
+    name: 'list_guochao_trends',
+    title: 'List the guochao trends',
+    summary: '国潮趋势目录：名称、简介与所属分组。',
+    category: 'guochao',
+  },
+  {
+    name: 'get_guochao_trend',
+    title: 'Read one guochao trend',
+    summary: '一个国潮趋势：流行原因、例子、由来、色卡与城市。',
+    category: 'guochao',
+  },
+  {
+    name: 'list_guohua_entries',
+    title: 'List the Chinese painting entries',
+    summary: '国画目录：六个时代与四项当代国漫特性。',
+    category: 'guohua',
+  },
+  {
+    name: 'get_guohua_detail',
+    title: 'Read one Chinese painting article',
+    summary: '一篇国画长文：完整章节、画论原文与古法今用对照。',
+    category: 'guohua',
+  },
+  {
+    name: 'list_heritage_items',
+    title: 'List the intangible cultural heritage items',
+    summary: '非遗目录：门类、地域、级别与一句话介绍。',
+    category: 'heritage',
+  },
+  {
+    name: 'get_heritage_item',
+    title: 'Read one heritage item',
+    summary: '一项非遗：源流、技艺、名录现状与传承读解。',
+    category: 'heritage',
+  },
+  {
+    name: 'list_festivals',
+    title: 'List the traditional festivals',
+    summary: '节日目录：日期、简介与习俗数量。',
+    category: 'festival',
+  },
+  {
+    name: 'get_festival',
+    title: 'Read one traditional festival',
+    summary: '一个节日：源流、逐条习俗说明与相关诗文。',
+    category: 'festival',
+  },
+  {
+    name: 'list_regional_arts',
+    title: 'List the regional arts',
+    summary: '各地技艺目录：地域、门类与一句话介绍。',
+    category: 'regionalArt',
+  },
+  {
+    name: 'get_regional_art',
+    title: 'Read one regional art',
+    summary: '一项技艺：起源、发展、代表剧目与传承现状。',
+    category: 'regionalArt',
+  },
+  {
+    name: 'list_dynasties',
+    title: 'List the Chinese dynasties',
+    summary: '朝代时间线：起止、都城、关键词与一句话概括。',
+    category: 'dynasty',
+  },
+  {
+    name: 'get_dynasty',
+    title: 'Read one dynasty',
+    summary: '一个朝代：关键事件、人物、文化脉络与站内延伸。',
+    category: 'dynasty',
   },
 ];
 
